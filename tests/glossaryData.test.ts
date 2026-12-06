@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   GLOSSARY_CATEGORIES,
   GLOSSARY_ENTRIES,
@@ -21,9 +23,17 @@ describe('Glossary Canonical Data Layer', () => {
     ]);
   });
 
-  it('matches baseline count of 33 entries', () => {
-    expect(GLOSSARY_ENTRIES).toHaveLength(33);
-    expect(GLOSSARY_ENTRY_COUNT).toBe(33);
+  it('matches baseline count of at least 33 entries and tracks GLOSSARY_ENTRY_COUNT', () => {
+    expect(GLOSSARY_ENTRIES.length).toBeGreaterThanOrEqual(33);
+    expect(GLOSSARY_ENTRY_COUNT).toBe(GLOSSARY_ENTRIES.length);
+  });
+
+  it('imports entries directly from glossary-data.json in exact order', () => {
+    const jsonPath = path.resolve(process.cwd(), 'glossary-data.json');
+    const rawDoc = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    expect(GLOSSARY_ENTRIES.map((e) => e.id)).toEqual(
+      rawDoc.entries.map((e: { id: string }) => e.id)
+    );
   });
 
   it('enforces unique kebab-case IDs on every entry', () => {

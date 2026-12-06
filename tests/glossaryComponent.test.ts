@@ -53,9 +53,9 @@ describe('GlossaryApp Component (SSR & Static Markup)', () => {
       expect($h2.eq(idx).text()).toContain(cat.emoji);
     });
 
-    // Exactly 33 entry h3 headings
+    // Entry h3 headings match canonical entry count
     const $h3 = $('h3');
-    expect($h3).toHaveLength(33);
+    expect($h3).toHaveLength(GLOSSARY_ENTRY_COUNT);
 
     // Every entry has a matching article with its id and # permalink button
     GLOSSARY_ENTRIES.forEach((entry) => {
@@ -126,7 +126,7 @@ describe('GlossaryApp Component (SSR & Static Markup)', () => {
     const $stewieLinkChip = $stewieCard.find('.glossary-origin-row .episode-chip-link');
     expect($stewieLinkChip.length).toBe(1);
     expect($stewieLinkChip.text().trim()).toBe('S1E1');
-    expect($stewieLinkChip.attr('href')).toBe('/reviews/s1e1');
+    expect($stewieLinkChip.attr('href')).toBe('/reviews/s1e1-death-has-a-shadow');
 
     // Entry with published origin (s1e7 in structurehead)
     const $structureheadCard = $('#structurehead');
@@ -134,7 +134,7 @@ describe('GlossaryApp Component (SSR & Static Markup)', () => {
     const $originLinkChip = $structureheadCard.find('.glossary-origin-row .episode-chip-link');
     expect($originLinkChip.length).toBe(1);
     expect($originLinkChip.text().trim()).toBe('S1E7');
-    expect($originLinkChip.attr('href')).toBe('/reviews/s1e7');
+    expect($originLinkChip.attr('href')).toBe('/reviews/s1e7-brian-portrait-of-a-dog');
 
     // Entry with unreleased origin (s2e6 in council-of-dads)
     const $councilCard = $('#council-of-dads');
@@ -143,12 +143,21 @@ describe('GlossaryApp Component (SSR & Static Markup)', () => {
     expect($councilStaticChip.length).toBe(1);
     expect($councilStaticChip.text().trim()).toBe('S2E6');
 
-    // Entry references: s1e4 is published (/reviews/s1e4) in first 4 chips, and >4 refs collapse
-    const $refLinkChip = $structureheadCard.find('.glossary-references-row a[href="/reviews/s1e4"]');
+    // Entry references: s1e4 is published (/reviews/s1e4-mind-over-murder) in first 4 chips, and >4 refs collapse
+    const structureheadEntry = GLOSSARY_ENTRIES.find((e) => e.id === 'structurehead');
+    expect(structureheadEntry).toBeDefined();
+    const expectedHiddenRefs =
+      deduplicateReferences(structureheadEntry!.references, structureheadEntry!.origin).length - 4;
+
+    const $refLinkChip = $structureheadCard.find(
+      '.glossary-references-row a[href="/reviews/s1e4-mind-over-murder"]'
+    );
     expect($refLinkChip.length).toBe(1);
     expect($refLinkChip.text().trim()).toBe('S1E4');
     expect($structureheadCard.find('.glossary-references-row .episode-chip')).toHaveLength(4);
-    expect($structureheadCard.find('.glossary-refs-toggle').text().trim()).toBe('+7 more');
+    expect($structureheadCard.find('.glossary-refs-toggle').text().trim()).toBe(
+      `+${expectedHiddenRefs} more`
+    );
 
     // Origin S1E7 was deduplicated out of #structurehead references
     const refChipTexts = $structureheadCard
@@ -181,7 +190,9 @@ describe('GlossaryApp Component (SSR & Static Markup)', () => {
     );
     linkedHrefs.forEach((href) => {
       const slug = href.replace(/^\/reviews\//, '');
-      expect(PUBLISHED_EPISODES.has(slug)).toBe(true);
+      const idMatch = slug.match(/^(s\d+e\d+)/i);
+      const id = idMatch ? idMatch[1] : slug;
+      expect(PUBLISHED_EPISODES.has(id)).toBe(true);
     });
   });
 
@@ -196,7 +207,7 @@ describe('GlossaryApp Component (SSR & Static Markup)', () => {
     // Now S1E7 origin in structurehead should be a link!
     const $s1e7Chip = $cat('#structurehead .glossary-origin-row .episode-chip-link');
     expect($s1e7Chip.length).toBe(1);
-    expect($s1e7Chip.attr('href')).toBe('/reviews/s1e7');
+    expect($s1e7Chip.attr('href')).toBe('/reviews/s1e7-brian-portrait-of-a-dog');
 
     // And S2E6 reference in #jpm should be a link!
     const $s2e6Chip = $cat('#jpm .glossary-references-row a[href="/reviews/s2e6"]');

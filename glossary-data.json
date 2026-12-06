@@ -3,26 +3,31 @@
     {
       "id": "frameworks",
       "name": "Critical & Comedic Frameworks",
+      "shortName": "Frameworks",
       "emoji": "🎭"
     },
     {
       "id": "segments",
       "name": "Recurring Segments & Review Metrics",
+      "shortName": "Segments",
       "emoji": "📺"
     },
     {
       "id": "personas",
       "name": "Host Personas, Inside Jokes & Production Slang",
+      "shortName": "Host Lore",
       "emoji": "🎙️"
     },
     {
       "id": "terminology",
       "name": "Advanced Comedic Terminology",
+      "shortName": "Terminology",
       "emoji": "📐"
     },
     {
       "id": "aliases",
       "name": "Host Aliases & Meta-Lore",
+      "shortName": "Aliases",
       "emoji": "🎩"
     }
   ],
@@ -31,7 +36,7 @@
       "id": "structurehead",
       "term": "Structurehead",
       "category": "Critical & Comedic Frameworks",
-      "definition": "A listener, host, or comedian who evaluates television comedy through the lens of classical story architecture, joke mechanics, setups, payoffs, rule of thirds, and narrative logic.",
+      "definition": "Someone who judges TV comedy by story structure, joke mechanics, setups and payoffs, the rule of thirds, and whether the plot actually holds together.",
       "origin": {
         "season": 1,
         "episode": 7
@@ -86,6 +91,14 @@
         {
           "season": 2,
           "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 10
+        },
+        {
+          "season": 2,
+          "episode": 12
         }
       ]
     },
@@ -94,7 +107,7 @@
       "term": "Gagger",
       "aka": "Gaghead",
       "category": "Critical & Comedic Frameworks",
-      "definition": "A listener or host who prioritizes pure joke velocity, rapid-fire non-sequiturs, and random cutaways without needing them to be earned by or integrated into the main plot.",
+      "definition": "A listener or host who just wants fast jokes, non-sequiturs, and random cutaways, even if they have nothing to do with the main plot.",
       "origin": {
         "season": 1,
         "episode": 7,
@@ -148,6 +161,18 @@
         {
           "season": 2,
           "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 10
+        },
+        {
+          "season": 2,
+          "episode": 11
+        },
+        {
+          "season": 2,
+          "episode": 12
         }
       ]
     },
@@ -155,13 +180,22 @@
       "id": "hat-on-a-hat",
       "term": "Hat on a Hat vs. Cherry on Top",
       "category": "Critical & Comedic Frameworks",
-      "definition": "A recurring analytical debate metric measuring how a joke resolves. Hat on a Hat: adding unnecessary absurdity on top of an already ridiculous premise, breaking narrative logic. Cherry on Top: a clean, satisfying final beat that resolves the established game of a scene.",
+      "definition": "The hosts' shorthand for judging how a joke ends. A \"Hat on a Hat\" piles extra absurdity onto an already ridiculous premise and breaks the joke's logic. A \"Cherry on Top\" lands one clean final beat that pays off the scene.",
       "origin": null,
       "references": [
         {
           "season": 1,
           "episode": 4,
           "note": "Amish horse spontaneously exploding example"
+        },
+        {
+          "season": 2,
+          "episode": 10,
+          "note": "Cherry on Top"
+        },
+        {
+          "season": 2,
+          "episode": 12
         }
       ]
     },
@@ -170,7 +204,7 @@
       "term": "Structurehead Head Nod",
       "aka": "Head Nod of Approval",
       "category": "Critical & Comedic Frameworks",
-      "definition": "A non-verbal gesture of quiet appreciation when an episode executes clean joke mechanics or callbacks.",
+      "definition": "The silent nod of approval when an episode nails clean joke mechanics or a well-timed callback.",
       "origin": null,
       "references": []
     },
@@ -179,7 +213,7 @@
       "term": "Stewie Gay Watch",
       "aka": "Gay Watch",
       "category": "Recurring Segments & Review Metrics",
-      "definition": "A recurring segment tracking Stewie Griffin's evolving sexuality across the series to evaluate whether the 'meter has moved.'",
+      "definition": "A recurring segment that tracks Stewie Griffin's sexuality across the series to see if the \"meter has moved.\"",
       "origin": {
         "season": 1,
         "episode": 1
@@ -228,6 +262,16 @@
         {
           "season": 2,
           "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 11,
+          "note": "Times Square Calvin Klein ad; spun off Brian Gay Watch"
+        },
+        {
+          "season": 2,
+          "episode": 12,
+          "note": "needle finally moves"
         }
       ]
     },
@@ -235,7 +279,7 @@
       "id": "continuity-error-alert",
       "term": "Continuity Error Alert",
       "category": "Recurring Segments & Review Metrics",
-      "definition": "A segment where the hosts call out animation mistakes in Family Guy, such as background items shifting frames or missing food on a plate.",
+      "definition": "A segment where the hosts call out Family Guy animation mistakes, like background props jumping between frames or food vanishing off a plate.",
       "origin": {
         "season": 1,
         "episode": 6
@@ -268,6 +312,15 @@
         {
           "season": 2,
           "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 10,
+          "note": "green pants error"
+        },
+        {
+          "season": 2,
+          "episode": 11
         }
       ]
     },
@@ -276,7 +329,7 @@
       "term": "Breaking Guy Guys News",
       "aka": "Breaking Gay Guys News",
       "category": "Recurring Segments & Review Metrics",
-      "definition": "An emergency scoop segment used when the hosts uncover show revelations (e.g., Love Actually stealing a joke from Family Guy) or call out host gossip.",
+      "definition": "An emergency news break for big show discoveries (like Love Actually stealing a joke from Family Guy) or fresh gossip about the hosts.",
       "origin": {
         "season": 1,
         "episode": 6
@@ -301,7 +354,7 @@
       "term": "Oof of the Ep",
       "aka": "Big Oof",
       "category": "Recurring Segments & Review Metrics",
-      "definition": "A segment calling out dated, hacky, or problematic jokes in Family Guy that aged poorly.",
+      "definition": "A segment calling out the hacky or offensive Family Guy jokes that aged badly.",
       "origin": {
         "season": 2,
         "episode": 5
@@ -334,6 +387,15 @@
         {
           "season": 2,
           "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 10
+        },
+        {
+          "season": 2,
+          "episode": 11,
+          "note": "NYC trip Two Big Oofs"
         }
       ]
     },
@@ -342,18 +404,28 @@
       "term": "Dud or Stud",
       "aka": "includes Pud",
       "category": "Recurring Segments & Review Metrics",
-      "definition": "A rapid-fire grading system for cutaway gags where a joke is deemed a Dud (flop), a Stud (winner), or a Pud (middling/so-so).",
+      "definition": "A quick cutaway grading game where the hosts call each joke a Dud (flop), a Stud (winner), or a Pud (somewhere in the middle).",
       "origin": {
         "season": 1,
         "episode": 7
       },
-      "references": []
+      "references": [
+        {
+          "season": 2,
+          "episode": 10,
+          "note": "Not even a pud"
+        },
+        {
+          "season": 2,
+          "episode": 12
+        }
+      ]
     },
     {
       "id": "lisa-metrics",
       "term": "The Lisa Metrics",
       "category": "Recurring Segments & Review Metrics",
-      "definition": "A mock sleep-analytics system operating on an abacus run by a woman named Lisa to track whether a listener is 'sleepy or hungry.' Birthed during a Leesa Mattress ad read.",
+      "definition": "A fake sleep-tracking system where a woman named Lisa uses an abacus to figure out if a listener is \"sleepy or hungry.\" The bit started during a Leesa Mattress ad read.",
       "origin": {
         "season": 1,
         "episode": 5,
@@ -386,7 +458,7 @@
       "id": "are-we-spoonin",
       "term": "Are We Spoonin'? / Spooning on Spooner Street",
       "category": "Recurring Segments & Review Metrics",
-      "definition": "The official host consensus metric used during the final rating pass when Jason, Tyler, and Collin find their review scores and critical verdicts in near-perfect alignment.",
+      "definition": "What the hosts call it during final ratings when Jason, Tyler, and Collin end up with nearly identical scores and verdicts.",
       "origin": {
         "season": 2,
         "episode": 10,
@@ -397,15 +469,20 @@
           "season": 2,
           "episode": 10,
           "timestamp": "2:39:20"
+        },
+        {
+          "season": 2,
+          "episode": 12,
+          "note": "narrowly missed spooning"
         }
       ]
     },
     {
       "id": "dick-cam",
       "term": "Dick Cam",
-      "aka": "Sliz Cam",
+      "aka": "Sliz Cam / Creep Cam",
       "category": "Host Personas, Inside Jokes & Production Slang",
-      "definition": "A visual prop comedy bit that started when Jason accidentally angled his camera downward via OBS 'Desk View.' Used to gauge host 'arousal' at specific jokes.",
+      "definition": "A camera bit that started when Jason accidentally pointed his webcam down in OBS \"Desk View.\" The hosts now use it to measure their \"arousal\" at certain jokes.",
       "origin": {
         "season": 1,
         "episode": 3
@@ -433,11 +510,17 @@
         },
         {
           "season": 2,
-          "episode": 5
+          "episode": 5,
+          "note": "Creep Cam"
         },
         {
           "season": 2,
           "episode": 8
+        },
+        {
+          "season": 2,
+          "episode": 12,
+          "note": "Creep Cam and cat-induced Dick Cam"
         }
       ]
     },
@@ -445,7 +528,7 @@
       "id": "brians-dog-pound",
       "term": "Brian's Dog Pound",
       "category": "Host Personas, Inside Jokes & Production Slang",
-      "definition": "Jason's self-proclaimed fan club defending Brian Griffin's character value against Tyler and Collin's claims that Brian is a 'snark factory' or a 'dud.'",
+      "definition": "Jason's self-proclaimed fan club defending Brian Griffin whenever Tyler and Collin call him a \"snark factory\" or a \"dud.\"",
       "origin": {
         "season": 1,
         "episode": 4
@@ -456,7 +539,7 @@
       "id": "cheesecake-factory-zone",
       "term": "The Cheesecake Factory Zone",
       "category": "Host Personas, Inside Jokes & Production Slang",
-      "definition": "A state of cognitive food coma where eating a heavy meal lowers a host's critical 'Structurehead' standards, dropping them into pure 'Gagger' mode.",
+      "definition": "The heavy-meal food coma that lowers a host's Structurehead standards and sends them straight into Gagger mode.",
       "origin": {
         "season": 1,
         "episode": 3
@@ -474,7 +557,7 @@
       "term": "Fix It in Post",
       "aka": "Zhuzh It Up",
       "category": "Host Personas, Inside Jokes & Production Slang",
-      "definition": "Jason's editor catchphrase whenever a bit derails, audio drops, or a transition fails, promising to clean or sweeten the raw tape in Logic Pro.",
+      "definition": "Jason's editor catchphrase whenever a bit derails or the audio cuts out. It means he plans to clean up the rough transitions and sweeten the raw tape later in Logic Pro.",
       "origin": null,
       "references": [
         {
@@ -503,7 +586,7 @@
       "id": "were-pervert",
       "term": "Were-Pervert / Were-Transformations",
       "category": "Host Personas, Inside Jokes & Production Slang",
-      "definition": "A recurring coping joke where hosts blame fatigue, bad moods, or erratic behavior on being bitten by a 'were-pervert,' 'were-calculator,' or 'were-Andrew Dice Clay.'",
+      "definition": "A running excuse where the hosts blame fatigue or a bad mood on getting bitten by a \"were-pervert,\" \"were-calculator,\" or \"were-Andrew Dice Clay.\"",
       "origin": {
         "season": 2,
         "episode": 2
@@ -514,7 +597,7 @@
       "id": "council-of-dads",
       "term": "Council of Dads",
       "category": "Host Personas, Inside Jokes & Production Slang",
-      "definition": "A running riff referencing the short-lived 2020 NBC drama, used to mock deadpan guest dynamics or pitch absurd fatherhood teams.",
+      "definition": "A running riff on the short-lived 2020 NBC drama, brought out to poke fun at deadpan guest energy or pitch ridiculous teams of dads.",
       "origin": {
         "season": 2,
         "episode": 6
@@ -525,7 +608,7 @@
       "id": "brian-style",
       "term": "Brian Style / Going Brian Style",
       "category": "Host Personas, Inside Jokes & Production Slang",
-      "definition": "1. Acting like a dog or doing something socially grotesque, referencing Brian Griffin's dog habits.\n2. Making sweet tender love in the doggystyle position. You know, because Brian Griffin is a dog? It’s pretty straight forward.",
+      "definition": "1. Acting like a dog or doing something gross in public, in the tradition of Brian Griffin.\n2. Making sweet tender love in the doggystyle position. You know, because Brian Griffin is a dog? It's pretty straight forward.",
       "origin": null,
       "references": [
         {
@@ -551,6 +634,10 @@
         {
           "season": 2,
           "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 10
         }
       ]
     },
@@ -558,7 +645,7 @@
       "id": "family-guy-guys-guy",
       "term": "Family Guy Guys Guy",
       "category": "Host Personas, Inside Jokes & Production Slang",
-      "definition": "A branded meta-merch concept for dedicated listeners of the podcast.",
+      "definition": "A meta-merch idea (and listener label) for dedicated fans of the podcast.",
       "origin": {
         "season": 2,
         "episode": 3
@@ -570,7 +657,7 @@
       "term": "Mentat Moment",
       "aka": "Mentap Moment / Mentating",
       "category": "Host Personas, Inside Jokes & Production Slang",
-      "definition": "A callback to Dune, describing the exact moment Jason's brain operates like a human supercomputer to effortlessly retrieve obscure 1970s/80s pop-culture trivia, predict scene beats, or recall deep Family Guy history.",
+      "definition": "A Dune reference for when Jason's brain turns into a human supercomputer. He will suddenly pull obscure 1970s or '80s pop-culture trivia out of nowhere, predict an upcoming scene beat, or recall deep Family Guy history on the spot.",
       "origin": {
         "season": 1,
         "episode": 5,
@@ -599,6 +686,18 @@
         {
           "season": 2,
           "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 10
+        },
+        {
+          "season": 2,
+          "episode": 11
+        },
+        {
+          "season": 2,
+          "episode": 12
         }
       ]
     },
@@ -606,7 +705,7 @@
       "id": "jpm",
       "term": "JPM (Jokes Per Minute)",
       "category": "Advanced Comedic Terminology",
-      "definition": "The analytical metric used to measure joke density in an episode. When joke velocity hits maximum capacity, it is referred to as 'JPM redlining.'",
+      "definition": "How the hosts measure how many jokes an episode packs into a minute. When the pace maxes out, they call it \"JPM redlining.\"",
       "origin": null,
       "references": [
         {
@@ -619,7 +718,7 @@
       "id": "diegetic-gag",
       "term": "Diegetic Gag",
       "category": "Advanced Comedic Terminology",
-      "definition": "A joke or cutaway that exists inside the actual physical reality/environment of the scene, rather than an unearned, non-diegetic break.",
+      "definition": "A joke or cutaway that actually happens inside the physical world of the scene, instead of cutting away to a random unrelated bit.",
       "origin": null,
       "references": [
         {
@@ -648,7 +747,7 @@
       "id": "bang-bang-tut-tut",
       "term": "Bang Bang vs. Tut Tut",
       "category": "Advanced Comedic Terminology",
-      "definition": "Review metrics for joke callbacks. Bang Bang: a joke or callback that lands two consecutive hits in quick succession. Tut Tut: a disapproving 'Structurehead' reaction to broken joke mechanics or missed third beats.",
+      "definition": "Two reactions to how an episode handles callbacks. \"Bang Bang\" is for a joke or callback that lands two quick hits back to back. \"Tut Tut\" is the disapproving Structurehead reaction when the writers botch the joke mechanics or miss the third beat.",
       "origin": null,
       "references": [
         {
@@ -662,6 +761,10 @@
         {
           "season": 2,
           "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 12
         }
       ]
     },
@@ -669,7 +772,7 @@
       "id": "gaggers-delight",
       "term": "Gagger's Delight / Gagger's Gold",
       "category": "Advanced Comedic Terminology",
-      "definition": "The highest honor awarded to an episode or joke that achieves pure, unhinged gag perfection.",
+      "definition": "Top praise for an episode or joke that delivers pure, unhinged gag comedy. The hosts later added \"Gagger's Silver\" for runner-up gags and \"Gagger's Goof Off\" when a bit misses the mark.",
       "origin": null,
       "references": [
         {
@@ -678,15 +781,27 @@
         },
         {
           "season": 2,
-          "episode": 7
+          "episode": 7,
+          "note": "Gagger's Goof Off"
+        },
+        {
+          "season": 2,
+          "episode": 11,
+          "note": "Gagger's Gold and Gagger's Goof Off"
+        },
+        {
+          "season": 2,
+          "episode": 12,
+          "note": "first Gagger's Silver"
         }
-      ]
+      ],
+      "aka": "Gagger's Silver / Gagger's Goof Off"
     },
     {
       "id": "quantum-leap-scenario",
       "term": "Quantum Leap Scenario",
       "category": "Advanced Comedic Terminology",
-      "definition": "The analytical rule explaining Stewie's speech mechanics: the audience hears an evil British genius, but characters in the scene only hear 'goo goo gaga' based on narrative convenience.",
+      "definition": "The show's explanation for how Stewie's speech works: the audience hears an evil British genius, while the other characters only hear \"goo goo gaga\" whenever the plot needs them to.",
       "origin": null,
       "references": [
         {
@@ -700,7 +815,7 @@
       "term": "Porkying / Porkies",
       "aka": "Porkeising",
       "category": "Advanced Comedic Terminology",
-      "definition": "The show's shorthand and active verb for any cartoon cutaway, scene, or behavior involving peeping through a wall/locker room hole or introducing someone to adult media, referencing the 1981 comedy Porky's.",
+      "definition": "The hosts' verb (from the 1981 comedy Porky's) for peeping through a wall or locker room hole, or introducing someone to adult media.",
       "origin": {
         "season": 2,
         "episode": 7,
@@ -728,7 +843,7 @@
       "id": "peener-griffin",
       "term": "Peener Griffin & Sex Mcfarland",
       "category": "Host Aliases & Meta-Lore",
-      "definition": "The official online screen handles for co-hosts Tyler (Peener Griffin) and Collin (Sex Mcfarland).",
+      "definition": "The online handles for co-hosts Tyler (Peener Griffin) and Collin (Sex Mcfarland).",
       "origin": null,
       "references": []
     },
@@ -736,7 +851,7 @@
       "id": "blind-jay-leno",
       "term": "Blind Jay Leno",
       "category": "Host Aliases & Meta-Lore",
-      "definition": "An extended, recurring host impression ('Have you seen this? Have you heard about this?') that derails episode recaps into absurdist Jay Leno scenarios.",
+      "definition": "A recurring impression (\"Have you seen this? Have you heard about this?\") that regularly hijacks episode recaps and turns into absurd Jay Leno bits.",
       "origin": null,
       "references": [
         {
@@ -749,20 +864,31 @@
       "id": "the-blue-tent",
       "term": "The Blue Tent",
       "category": "Host Aliases & Meta-Lore",
-      "definition": "A sideline football metaphor for where players go to deal with extreme horniness or concussions mid-game.",
+      "definition": "Borrowed from the football sideline injury tent, except here it is where players head mid-game for concussions or extreme horniness.",
       "origin": null,
       "references": [
         {
           "season": 2,
           "episode": 5
+        },
+        {
+          "season": 2,
+          "episode": 10,
+          "note": "BlueChew tent"
+        },
+        {
+          "season": 2,
+          "episode": 12,
+          "note": "NFL BlueChew Tent bit"
         }
-      ]
+      ],
+      "aka": "BlueChew Tent"
     },
     {
       "id": "arbitrary-rating-units",
       "term": "Arbitrary Rating Units",
       "category": "Host Aliases & Meta-Lore",
-      "definition": "The podcast's foundational rule that episode review scores must be delivered using absurd, custom units of measurement (e.g., Cougar Mellencamps, Popes, Gigades, Clevelands).",
+      "definition": "The show's rule that every episode score has to be measured in ridiculous custom units, like Cougar Mellencamps, Popes, Gigades, or Clevelands.",
       "origin": null,
       "references": []
     },
@@ -770,7 +896,7 @@
       "id": "family-guy-guys-guys",
       "term": "Family Guy Guys Guys",
       "category": "Host Aliases & Meta-Lore",
-      "definition": "The fictional, four-hour meta-podcast where obsessive critics review every episode of Family Guy Guys.",
+      "definition": "A fictional four-hour meta-podcast where obsessive critics review every episode of Family Guy Guys.",
       "origin": null,
       "references": [
         {
@@ -783,7 +909,7 @@
       "id": "hit-it-brian-style",
       "term": "Hit It Brian Style",
       "category": "Host Aliases & Meta-Lore",
-      "definition": "The show's signature call-to-action urging listeners to hit the subscribe button like Brian Griffin.\nJust kidding! It means hitting it from the back a.k.a. doggystyle! Woof woof!",
+      "definition": "The show's call-to-action telling listeners to hit the subscribe button like Brian Griffin.\nJust kidding! It means hitting it from the back a.k.a. doggystyle! Woof woof!",
       "origin": null,
       "references": [
         {
@@ -816,7 +942,7 @@
       "id": "chubtext",
       "term": "Chubtext",
       "category": "Host Aliases & Meta-Lore",
-      "definition": "A fictional website and research portal pitched by the hosts, dedicated to analyzing horny subtext, hidden boners, and erotic undertones in otherwise mundane or awkward television scenes.",
+      "definition": "A fake research website pitched by the hosts for cataloging horny subtext and hidden boners in otherwise mundane or awkward TV scenes.",
       "origin": {
         "season": 2,
         "episode": 10,
@@ -827,6 +953,145 @@
           "season": 2,
           "episode": 10,
           "timestamp": "2:24:11"
+        }
+      ]
+    },
+    {
+      "id": "handsome-seth",
+      "term": "Handsome Seth",
+      "category": "Host Aliases & Meta-Lore",
+      "definition": "The hosts' nickname for Family Guy creator Seth MacFarlane, whether they are praising a line read or calling him out on a sloppy gag. As Jason points out in S2E7, Seth Green does not qualify.",
+      "origin": null,
+      "references": [
+        {
+          "season": 2,
+          "episode": 1
+        },
+        {
+          "season": 2,
+          "episode": 2
+        },
+        {
+          "season": 2,
+          "episode": 3
+        },
+        {
+          "season": 2,
+          "episode": 4
+        },
+        {
+          "season": 2,
+          "episode": 5
+        },
+        {
+          "season": 2,
+          "episode": 6
+        },
+        {
+          "season": 2,
+          "episode": 7,
+          "note": "contrasted with 'the less handsome Seth' (Seth Green)"
+        },
+        {
+          "season": 2,
+          "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 10
+        },
+        {
+          "season": 2,
+          "episode": 11
+        },
+        {
+          "season": 2,
+          "episode": 12
+        }
+      ]
+    },
+    {
+      "id": "only-surviving-family-guy-podcast",
+      "term": "The Only Surviving Family Guy Podcast",
+      "category": "Host Aliases & Meta-Lore",
+      "definition": "Jason's recurring intro tagline claiming Family Guy Guys is the last Family Guy podcast left standing, usually delivered with a mock-menacing promise to keep it that way.",
+      "origin": {
+        "season": 2,
+        "episode": 3
+      },
+      "references": [
+        {
+          "season": 2,
+          "episode": 3
+        },
+        {
+          "season": 2,
+          "episode": 6
+        },
+        {
+          "season": 2,
+          "episode": 7
+        },
+        {
+          "season": 2,
+          "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 10
+        },
+        {
+          "season": 2,
+          "episode": 11
+        },
+        {
+          "season": 2,
+          "episode": 12
+        }
+      ]
+    },
+    {
+      "id": "sheridan-loop",
+      "term": "The Sheridan Loop",
+      "category": "Advanced Comedic Terminology",
+      "definition": "A comedy move named after Family Guy writer Chris Sheridan where a gag gets repeated well past the point of exhaustion until it loops back around to being funny again.",
+      "origin": {
+        "season": 2,
+        "episode": 9
+      },
+      "references": [
+        {
+          "season": 2,
+          "episode": 9
+        },
+        {
+          "season": 2,
+          "episode": 11
+        },
+        {
+          "season": 2,
+          "episode": 12,
+          "note": "expanded during recap"
+        }
+      ]
+    },
+    {
+      "id": "memeebles",
+      "term": "Memeebles",
+      "aka": "Mamible",
+      "category": "Host Personas, Inside Jokes & Production Slang",
+      "definition": "An S2E11 tangent where the hosts invent Sebulba's Force-sensitive, Catholic, pod-racing sibling, complete with bad-back lore and a lover named Rich Lore. By the end of the episode, Tyler uses Memeebles as his rating unit.",
+      "origin": {
+        "season": 2,
+        "episode": 11,
+        "timestamp": "49:02"
+      },
+      "references": [
+        {
+          "season": 2,
+          "episode": 11,
+          "timestamp": "49:02",
+          "note": "44 mentions; used as Tyler's rating unit"
         }
       ]
     }

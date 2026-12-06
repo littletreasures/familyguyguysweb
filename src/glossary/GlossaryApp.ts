@@ -13,7 +13,7 @@ import {
   type GlossaryCategoryId,
   type GlossaryEntry,
 } from '../data/glossary.ts';
-import { PUBLISHED_EPISODE_SLUGS } from '../data/publishedEpisodes.ts';
+import { PUBLISHED_EPISODE_ROUTES, PUBLISHED_EPISODE_SLUGS } from '../data/publishedEpisodes.ts';
 
 export type EpisodeRouteResolver = (ref: EpisodeRef) => string | null;
 
@@ -75,10 +75,14 @@ export function defaultEpisodeRouteResolver(
     `s${ref.season.toString().padStart(2, '0')}e${ref.episode.toString().padStart(2, '0')}`.toLowerCase();
 
   if (catalog.has(paddedSlug)) {
-    return `/reviews/${paddedSlug}`;
+    const canonicalSlug =
+      !publishedCatalog || PUBLISHED_EPISODE_ROUTES[paddedSlug] ? PUBLISHED_EPISODE_ROUTES[paddedSlug] || paddedSlug : paddedSlug;
+    return `/reviews/${canonicalSlug}`;
   }
   if (catalog.has(rawSlug)) {
-    return `/reviews/${rawSlug}`;
+    const canonicalSlug =
+      !publishedCatalog || PUBLISHED_EPISODE_ROUTES[rawSlug] ? PUBLISHED_EPISODE_ROUTES[rawSlug] || rawSlug : rawSlug;
+    return `/reviews/${canonicalSlug}`;
   }
   return null;
 }
