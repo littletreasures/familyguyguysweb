@@ -76,6 +76,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           const { mountReviews } = await import('./reviews/mount.jsx');
           mountReviews(reviewAppContainer);
         } catch (err) {
+          reviewAppLoaded = false;
           console.error('Failed to load reviews app:', err);
           const errorCard = document.createElement('div');
           errorCard.className = 'route-error-card';
