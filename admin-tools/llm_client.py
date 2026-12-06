@@ -69,9 +69,9 @@ def _get_omlx_api_key() -> str:
 
 def get_available_models(provider: str) -> list[str]:
     """
-    Returns available models for the given provider.
-    For oMLX / OpenAI-compatible local servers, queries {OMLX_BASE_URL}/models with a short timeout.
-    If unreachable, returns typical models clearly labeled as '(server offline — typical local models)'.
+    Returns available models for the given provider by querying the provider's
+    models API when configured, falling back to curated defaults if offline or
+    unauthenticated.
     """
     p = provider.lower().strip()
     if p in ("omlx", "local", "lmstudio"):
@@ -96,36 +96,100 @@ def get_available_models(provider: str) -> list[str]:
             "mlx-community/Qwen2.5-Coder-32B-Instruct-4bit (server offline — typical local models)",
         ]
     elif p == "gemini":
-        return [
-            "gemini-3.7-flash",
-            "gemini-2.5-pro",
-            "gemini-2.5-flash",
-            "gemini-1.5-pro",
-            "gemini-1.5-flash",
+        fallback = [
+            "gemini-4-argon",
+            "gemini-4-carbon",
+            "gemini-3.8-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
         ]
+        if config.GEMINI_API_KEY:
+            try:
+                from google import genai
+                from google.genai import types
+                client = genai.Client(
+                    api_key=config.GEMINI_API_KEY,
+                    http_options=types.HttpOptions(timeout=3000),
+                )
+                models = []
+                for m in client.models.list():
+                    name = (getattr(m, "name", None) or "").removeprefix("models/")
+                    actions = getattr(m, "supported_actions", None) or []
+                    if not name or not name.startswith("gemini-"):
+                        continue
+                    if actions and "generateContent" not in actions:
+                        continue
+                    if any(skip in name for skip in ("-tts", "-image", "embedding", "robotics", "computer-use")):
+                        continue
+                    models.append(name)
+                if models:
+                    sorted_models = sorted(set(models), reverse=True)
+                    default_gemini = getattr(config, "GEMINI_MODEL", "")
+                    if default_gemini in sorted_models:
+                        sorted_models.remove(default_gemini)
+                        sorted_models.insert(0, default_gemini)
+                    return sorted_models
+            except Exception:
+                pass
+        return fallback
     elif p == "openai":
-        return [
+        fallback = [
             "gpt-4o",
             "gpt-4o-mini",
             "o3-mini",
             "o1",
             "gpt-4-turbo",
         ]
+        if config.OPENAI_API_KEY:
+            try:
+                from openai import OpenAI
+                client = OpenAI(api_key=config.OPENAI_API_KEY, timeout=3.0)
+                resp = client.models.list()
+                models = [
+                    m.id for m in getattr(resp, "data", [])
+                    if getattr(m, "id", None)
+                    and m.id.startswith(("gpt-", "o1", "o3", "o4", "chatgpt-"))
+                    and not any(skip in m.id for skip in ("audio", "realtime", "tts", "transcribe", "image", "search", "instruct"))
+                ]
+                if models:
+                    sorted_models = sorted(set(models), reverse=True)
+                    default_openai = getattr(config, "OPENAI_MODEL", "")
+                    if default_openai in sorted_models:
+                        sorted_models.remove(default_openai)
+                        sorted_models.insert(0, default_openai)
+                    return sorted_models
+            except Exception:
+                pass
+        return fallback
     elif p == "anthropic":
-        return [
-            "claude-3-5-sonnet-20241022",
+        fallback = [
             "claude-3-7-sonnet-20250219",
+            "claude-3-5-sonnet-20241022",
             "claude-3-5-haiku-20241022",
             "claude-3-opus-20240229",
         ]
+        if config.ANTHROPIC_API_KEY:
+            try:
+                import anthropic
+                client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY, timeout=3.0)
+                resp = client.models.list(limit=50)
+                models = [m.id for m in getattr(resp, "data", []) if getattr(m, "id", None)]
+                if models:
+                    return models
+            except Exception:
+                pass
+        return fallback
     return []
 
 
 def generate_text(
     prompt: str,
-    max_tokens: int = 4096,
+    max_tokens: int = 8192,
     provider: Optional[str] = None,
-    model: Optional[str] = None
+    model: Optional[str] = None,
+    temperature: Optional[float] = None,
+    system_instruction: Optional[str] = None,
+    thinking_level: Optional[str] = None,
 ) -> str:
     """Generates raw text from the specified (or default configured) LLM provider."""
     prov = (provider or config.LLM_PROVIDER).lower().strip()
@@ -135,11 +199,39 @@ def generate_text(
         from google.genai import types
         client = genai.Client(api_key=config.GEMINI_API_KEY) if config.GEMINI_API_KEY else genai.Client()
         target_model = model or config.GEMINI_MODEL
-        response = client.models.generate_content(
-            model=target_model,
-            contents=prompt,
-            config=types.GenerateContentConfig(max_output_tokens=max_tokens),
-        )
+        effective_thinking = (thinking_level or "").strip().lower()
+        # Ensure sufficient token budget for reasoning/thinking models so output is not truncated
+        min_tokens = 16384 if effective_thinking in {"high", "xhigh"} else 8192
+        effective_max_tokens = max(max_tokens, min_tokens)
+
+        cfg_kwargs: dict = {"max_output_tokens": effective_max_tokens}
+        if system_instruction:
+            cfg_kwargs["system_instruction"] = system_instruction
+        if temperature is not None:
+            cfg_kwargs["temperature"] = float(temperature)
+        if effective_thinking in {"minimal", "low", "medium", "high", "xhigh"}:
+            thinking_enum = getattr(types, "ThinkingLevel", None)
+            level_val = getattr(thinking_enum, effective_thinking.upper(), None) if thinking_enum else None
+            cfg_kwargs["thinking_config"] = types.ThinkingConfig(
+                thinking_level=level_val if level_val is not None else effective_thinking.upper()
+            )
+
+        try:
+            response = client.models.generate_content(
+                model=target_model,
+                contents=prompt,
+                config=types.GenerateContentConfig(**cfg_kwargs),
+            )
+        except Exception as e:
+            if "thinking_config" in cfg_kwargs and "thinking" in str(e).lower():
+                cfg_kwargs.pop("thinking_config", None)
+                response = client.models.generate_content(
+                    model=target_model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(**cfg_kwargs),
+                )
+            else:
+                raise
         return response.text or ""
 
     elif prov in ("omlx", "local", "lmstudio"):
@@ -150,12 +242,16 @@ def generate_text(
         target_model = model or config.OMLX_MODEL
         target_model = re.sub(r"\s*\(server offline — typical local models\)", "", target_model).strip()
         client = OpenAI(base_url=base_url, api_key=api_key)
+        messages = []
+        if system_instruction:
+            messages.append({"role": "system", "content": system_instruction})
+        messages.append({"role": "user", "content": prompt})
         try:
             response = client.chat.completions.create(
                 model=target_model,
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 max_tokens=max_tokens,
-                temperature=0.3,
+                temperature=temperature if temperature is not None else 0.3,
             )
             return response.choices[0].message.content or ""
         except Exception as e:
@@ -170,11 +266,15 @@ def generate_text(
         from openai import OpenAI
         client = OpenAI(api_key=config.OPENAI_API_KEY)
         target_model = model or config.OPENAI_MODEL
+        messages = []
+        if system_instruction:
+            messages.append({"role": "system", "content": system_instruction})
+        messages.append({"role": "user", "content": prompt})
         response = client.chat.completions.create(
             model=target_model,
-            messages=[{"role": "user", "content": prompt}],
+            messages=messages,
             max_tokens=max_tokens,
-            temperature=0.3,
+            temperature=temperature if temperature is not None else 0.3,
         )
         return response.choices[0].message.content or ""
 
@@ -182,11 +282,16 @@ def generate_text(
         import anthropic
         client = anthropic.Anthropic(api_key=config.ANTHROPIC_API_KEY)
         target_model = model or config.ANTHROPIC_MODEL
-        response = client.messages.create(
-            model=target_model,
-            max_tokens=max_tokens,
-            messages=[{"role": "user", "content": prompt}],
-        )
+        kwargs: dict = {
+            "model": target_model,
+            "max_tokens": max_tokens,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        if system_instruction:
+            kwargs["system"] = system_instruction
+        if temperature is not None:
+            kwargs["temperature"] = float(temperature)
+        response = client.messages.create(**kwargs)
         return response.content[0].text or ""
 
     else:

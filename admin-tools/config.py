@@ -11,9 +11,22 @@ ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "gemini").lower()
 
 LLM_PROVIDERS = ["gemini", "omlx", "openai", "anthropic"]
+LLM_THINKING_LEVEL = os.getenv("LLM_THINKING_LEVEL", "high").strip().lower()
+LLM_THINKING_LEVELS = ["high", "medium", "low", "minimal", "default"]
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.7-flash")
+_raw_gemini_model = os.getenv("GEMINI_MODEL", "gemini-4-argon").strip()
+if not _raw_gemini_model or _raw_gemini_model in {
+    "gemini-3.7-flash",
+    "gemini-2.5-pro",
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-1.5-pro",
+    "gemini-1.5-flash",
+}:
+    GEMINI_MODEL = "gemini-4-argon"
+else:
+    GEMINI_MODEL = _raw_gemini_model
 
 # oMLX / Local OpenAI-compatible inference server (no key required on localhost)
 OMLX_BASE_URL = os.getenv("OMLX_BASE_URL", "http://localhost:8000/v1").rstrip("/")

@@ -280,6 +280,44 @@ class TestStep0PiecewiseAlignment(unittest.TestCase):
         aligned_dict = align_transcript_with_srt(turns, srt_cues, piecewise_offsets={"rupture_time": 500.0, "post_cut_offset": -400.0})
         self.assertTrue(aligned_dict[0]["matched"])
 
+    def test_run_step0a_chunking_creates_episode_prefixed_chunks_without_srt(self):
+        from unittest.mock import patch
+        from pipeline.step0_transcript_prep import run_step0a_chunking, get_episode_chunk_paths
+
+        sample_riverside = (
+            "jason_hackett (00:01.0)\n"
+            "Welcome back to Family Guy Guys everyone.\n\n"
+            "peener_griffin (05:10.0)\n"
+            "We are talking about A Picture Is Worth a Thousand Bucks today.\n\n"
+            "sex_mcfarland (10:20.0)\n"
+            "My final rating is 4.5 out of 5.\n"
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_path = Path(tmpdir)
+            riv_file = tmp_path / "s02e11.txt"
+            riv_file.write_text(sample_riverside, encoding="utf-8")
+            ep_dir = tmp_path / "episodes" / "s02e11"
+
+            with patch("pipeline.step0_transcript_prep.get_episodes_dir", return_value=ep_dir), \
+                 patch("pipeline.step0_transcript_prep.update_step_state") as mock_update:
+                res = run_step0a_chunking("s02e11", str(riv_file), dry_run=True)
+                self.assertEqual(res["status"], "done")
+                self.assertTrue((ep_dir / "chunks" / "s02e11chunk_1.txt").exists())
+                self.assertTrue((ep_dir / "chunks" / "s02e11chunk_2.txt").exists())
+                self.assertTrue((ep_dir / "chunks" / "s02e11chunk_3.txt").exists())
+                self.assertFalse((ep_dir / "alignment.json").exists())
+
+                paths = get_episode_chunk_paths("s02e11", chunks_dir=ep_dir / "chunks")
+                self.assertEqual([p.name for p in paths], ["s02e11chunk_1.txt", "s02e11chunk_2.txt", "s02e11chunk_3.txt"])
+
+                c1_text = (ep_dir / "chunks" / "s02e11chunk_1.txt").read_text(encoding="utf-8")
+                c2_text = (ep_dir / "chunks" / "s02e11chunk_2.txt").read_text(encoding="utf-8")
+                c3_text = (ep_dir / "chunks" / "s02e11chunk_3.txt").read_text(encoding="utf-8")
+                self.assertIn("Jason (00:01.0)", c1_text)
+                self.assertIn("Tyler (05:10.0)", c2_text)
+                self.assertIn("Collin (10:20.0)", c3_text)
+                mock_update.assert_called()
+
 
 if __name__ == "__main__":
     unittest.main()

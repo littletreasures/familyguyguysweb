@@ -17,17 +17,9 @@ description: Generate a fake end-of-episode credit scroll for "Family Guy Guys" 
 - Production, Editing, Theme Music: Jason Hackett
 - Show: Family Guy Guys (rewatch/recap podcast covering all 461 Family Guy episodes in order)
 
-## TYPOGRAPHY RULE (HARD CONSTRAINT — READ FIRST)
+## Formatting & Numbers
 
-The font used to render this credit scroll displays numeral digits as unreadable gibberish. Therefore: NEVER use numeric digits anywhere in the scroll body. Spell out every numerical value using letters.
-
-- "453 Episodes Remaining" becomes "Four Hundred Fifty-Three Episodes Remaining"
-- "9.5" becomes "Nine Point Five"
-- "$0.00" becomes "Zero Dollars and Zero Cents" (or keep the running gag readable, e.g. "Zero Point Zero Zero Dollars")
-- "4.25 out of 100" becomes "Four Point Two Five out of One Hundred"
-- Years, ages, times, counts, percentages — all spelled out, no exceptions in the body
-
-The ONLY place digits may appear is the header line "Episode [#]" if the operator's template requires it there; when in doubt, spell it out there too ("Episode Number Eight"). Apply this rule to every tier, every disclaimer, and the countdown. A single digit anywhere in the body is a failed generation.
+- Standard numeric digits (e.g. `443 Episodes Remaining`, `$0.00`, `4.25 out of 5`, `Episode #18`) are supported by the current credit scroll font and may be used naturally throughout the scroll.
 
 ## Structure & Escalation Pattern
 
@@ -55,11 +47,11 @@ The scroll has FOUR escalating tiers. Always follow this order, moving from mund
 
 ### Tier 4 — Full Absurdity (no grounding required)
 
-- Escalate into: nonexistent legal disclaimers, fake financial figures (Patreon revenue: $0.00 — spelled out per the typography rule), fake executive titles addressing something emotionally real from the episode (divorce, therapy, family concerns)
+- Escalate into: nonexistent legal disclaimers, fake financial figures (Patreon revenue: $0.00), fake executive titles addressing something emotionally real from the episode (divorce, therapy, family concerns)
 - End with:
   - A "no [X] were harmed" disclaimer referencing something from the episode
   - A fourth-wall-breaking disclaimer about the show's legitimacy or relationship to Seth MacFarlane / Fox
-  - The running episode countdown: "[X] Episodes Remaining" (spelled out per the typography rule)
+  - The running episode countdown: "[X] Episodes Remaining"
   - A closing tagline in the voice of the show (self-deprecating, mock-official)
 
 ## Style Rules
@@ -67,8 +59,8 @@ The scroll has FOUR escalating tiers. Always follow this order, moving from mund
 - Formal credit-scroll language throughout, even as content gets absurd (the mismatch between formal tone and insane content IS the joke — never break into casual voice)
 - Bold or capitalize role titles for a "typeset" credit feel
 - Keep line pairs short: [Role] / [Name or Answer] — no long sentences within the scroll itself
-- Use invented, era-appropriate-sounding fake names for new "employees" (e.g. law firm names, made-up PhDs, fake committees) — avoid reusing names across episodes unless intentionally building a running gag
-- Always close with the episode countdown (461 total episodes, decrementing per episode, value spelled out in letters) and a one-line tagline
+- Prioritize specific real callbacks, confessions, running bits, and punchlines from the episode transcript over generic made-up names or law firms; invented fake names are optional when a bit calls for an outside figure (avoid reusing names across episodes unless intentionally building a running gag)
+- Always close with the episode countdown (461 total episodes, decrementing per episode) and a one-line tagline
 
 ## What To Pull From Each New Transcript
 
@@ -77,7 +69,7 @@ When generating a new scroll, scan the transcript for:
 1. Any new recurring bit introduced or referenced (add a fake "department" for it)
 2. A specific line, confession, or joke unique to this episode (turn it into a fake credit)
 3. Any emotional or personal admission (turn it into a fake "executive" or "wellness" credit, deadpan)
-4. Running countdown math (461 minus episodes completed so far, spelled out in letters)
+4. Running countdown math (461 minus episodes completed so far)
 
 ## Output Format Template
 
@@ -121,7 +113,7 @@ This Podcast Is Not Affiliated With Seth MacFarlane
 
 ---
 
-[Spelled-Out Number] Episodes Remaining
+[X] Episodes Remaining
 
 [Closing tagline in show voice]
 ```
@@ -130,8 +122,7 @@ This Podcast Is Not Affiliated With Seth MacFarlane
 
 To generate a new scroll:
 
-1. Attach or paste the new episode's transcript
+1. Attach or paste the new episode's transcript chunks
 2. Provide the episode title/number in the established format
 3. Request: "Generate a fake credit scroll for this episode using the Fake Credit Scroll Generator skill"
 4. Review Tier 3 references for accuracy against the transcript before publishing
-5. Confirm no digits appear anywhere in the scroll body before publishing

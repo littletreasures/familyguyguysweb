@@ -777,6 +777,152 @@ def align_transcript_with_srt(
     return alignment
 
 
+def get_episode_chunk_paths(episode_id: str, chunks_dir: Optional[Path] = None) -> List[Path]:
+    """
+    Returns the 3 chunk file paths for an episode.
+    Prefers episode-prefixed filenames (<episode_id>chunk_1.txt .. <episode_id>chunk_3.txt),
+    falling back to legacy chunk_1.txt .. chunk_3.txt only when legacy files exist and prefixed ones do not.
+    """
+    clean_id = episode_id.lower().strip()
+    if chunks_dir is None:
+        chunks_dir = get_episodes_dir(clean_id) / "chunks"
+    else:
+        chunks_dir = Path(chunks_dir)
+
+    paths: List[Path] = []
+    for idx in (1, 2, 3):
+        prefixed = chunks_dir / f"{clean_id}chunk_{idx}.txt"
+        legacy = chunks_dir / f"chunk_{idx}.txt"
+        if prefixed.exists() or not legacy.exists():
+            paths.append(prefixed)
+        else:
+            paths.append(legacy)
+    return paths
+
+
+def run_step0a_chunking(
+    episode_id: str,
+    riverside_path: str,
+    dry_run: bool = True,
+) -> Dict[str, Any]:
+    """
+    Executes Step 0a (Pre-Edit Raw Transcript Chunking):
+    1. Reads raw Riverside .txt transcript without requiring an SRT file.
+    2. Normalizes speaker handles and parses speaker turns.
+    3. Splits into 3 balanced chunks on turn boundaries.
+    4. Writes <episode_id>chunk_1.txt, <episode_id>chunk_2.txt, <episode_id>chunk_3.txt
+       (plus legacy chunk_1..3.txt and <episode_id>full_cleaned_transcript.txt).
+    5. Optionally runs glossary term spotter and saves glossary_hits.json.
+    6. Updates step0a_chunking state without touching alignment.json or step0_transcript_prep.
+    """
+    clean_id = episode_id.lower().strip()
+    update_step_state(clean_id, "step0a_chunking", "running", logs="Starting Step 0a: Pre-Edit Raw Transcript Chunking...")
+
+    if not riverside_path or not os.path.exists(riverside_path):
+        err = f"Riverside transcript file not found: {riverside_path}"
+        update_step_state(clean_id, "step0a_chunking", "error", logs=err)
+        raise FileNotFoundError(err)
+
+    with open(riverside_path, "r", encoding="utf-8", errors="replace") as f:
+        riverside_content = f.read()
+
+    raw_turns = parse_riverside_transcript(riverside_content)
+    c1_turns, c2_turns, c3_turns = chunk_riverside_transcript(raw_turns)
+    c1_text = format_turns_to_riverside_text(c1_turns)
+    c2_text = format_turns_to_riverside_text(c2_turns)
+    c3_text = format_turns_to_riverside_text(c3_turns)
+    full_clean_text = format_turns_to_riverside_text(raw_turns)
+
+    ep_dir = get_episodes_dir(clean_id)
+    chunks_dir = ep_dir / "chunks"
+    chunks_dir.mkdir(parents=True, exist_ok=True)
+
+    prefixed_c1 = chunks_dir / f"{clean_id}chunk_1.txt"
+    prefixed_c2 = chunks_dir / f"{clean_id}chunk_2.txt"
+    prefixed_c3 = chunks_dir / f"{clean_id}chunk_3.txt"
+    full_clean_path = chunks_dir / f"{clean_id}full_cleaned_transcript.txt"
+
+    # Also write legacy chunk_1..3.txt for backward compatibility
+    legacy_c1 = chunks_dir / "chunk_1.txt"
+    legacy_c2 = chunks_dir / "chunk_2.txt"
+    legacy_c3 = chunks_dir / "chunk_3.txt"
+
+    for p, txt in [
+        (prefixed_c1, c1_text),
+        (prefixed_c2, c2_text),
+        (prefixed_c3, c3_text),
+        (full_clean_path, full_clean_text),
+        (legacy_c1, c1_text),
+        (legacy_c2, c2_text),
+        (legacy_c3, c3_text),
+    ]:
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(txt)
+
+    riverside_hash = compute_file_hash(riverside_path)
+    glossary_hits = []
+    glossary_hits_path = ep_dir / "glossary_hits.json"
+    try:
+        from pipeline.glossary_spotter import scan_transcript_for_glossary_terms
+        glossary_hits = scan_transcript_for_glossary_terms(raw_turns, clean_id)
+        with open(glossary_hits_path, "w", encoding="utf-8") as f:
+            json.dump(glossary_hits, f, indent=2)
+    except Exception:
+        pass
+
+    c1_words = sum(t["word_count"] for t in c1_turns)
+    c2_words = sum(t["word_count"] for t in c2_turns)
+    c3_words = sum(t["word_count"] for t in c3_turns)
+    total_words = c1_words + c2_words + c3_words
+
+    artifacts = {
+        "chunk_1": str(prefixed_c1),
+        "chunk_2": str(prefixed_c2),
+        "chunk_3": str(prefixed_c3),
+        "full_cleaned_transcript": str(full_clean_path),
+    }
+    if glossary_hits_path.exists():
+        artifacts["glossary_hits"] = str(glossary_hits_path)
+
+    log_lines = [
+        "Step 0a Complete (Pre-Edit Raw Transcript Chunking):",
+        f"- Total raw turns: {len(raw_turns)} ({total_words:,} words)",
+        f"- {prefixed_c1.name}: {len(c1_turns)} turns ({c1_words:,} words)",
+        f"- {prefixed_c2.name}: {len(c2_turns)} turns ({c2_words:,} words)",
+        f"- {prefixed_c3.name}: {len(c3_turns)} turns ({c3_words:,} words)",
+        f"- Glossary terms spotted: {len(glossary_hits)}",
+        f"- Riverside SHA-256: {riverside_hash[:16]}...",
+        f"- Saved to: {chunks_dir}",
+    ]
+    log_msg = "\n".join(log_lines)
+
+    update_step_state(
+        clean_id,
+        "step0a_chunking",
+        "done",
+        logs=log_msg,
+        artifacts=artifacts,
+        validation={"passed": True, "errors": [], "warnings": []},
+        approved=True,
+    )
+
+    return {
+        "status": "done",
+        "artifacts": artifacts,
+        "logs": log_msg,
+        "chunk_summary": {
+            "total_turns": len(raw_turns),
+            "total_words": total_words,
+            "chunks": [
+                {"name": prefixed_c1.name, "path": str(prefixed_c1), "turns": len(c1_turns), "words": c1_words},
+                {"name": prefixed_c2.name, "path": str(prefixed_c2), "turns": len(c2_turns), "words": c2_words},
+                {"name": prefixed_c3.name, "path": str(prefixed_c3), "turns": len(c3_turns), "words": c3_words},
+            ],
+            "glossary_hits_count": len(glossary_hits),
+        },
+    }
+
+
 def run_step0_prep(
     episode_id: str,
     riverside_path: str,
@@ -943,19 +1089,35 @@ def run_step0_prep(
     ep_dir = get_episodes_dir(episode_id)
     chunks_dir = ep_dir / "chunks"
     chunks_dir.mkdir(parents=True, exist_ok=True)
+    clean_id = episode_id.lower().strip()
 
-    c1_path = chunks_dir / "chunk_1.txt"
-    c2_path = chunks_dir / "chunk_2.txt"
-    c3_path = chunks_dir / "chunk_3.txt"
+    c1_path = chunks_dir / f"{clean_id}chunk_1.txt"
+    c2_path = chunks_dir / f"{clean_id}chunk_2.txt"
+    c3_path = chunks_dir / f"{clean_id}chunk_3.txt"
+    legacy_c1_path = chunks_dir / "chunk_1.txt"
+    legacy_c2_path = chunks_dir / "chunk_2.txt"
+    legacy_c3_path = chunks_dir / "chunk_3.txt"
     srt_parsed_path = ep_dir / "transcript_srt_parsed.json"
     alignment_path = ep_dir / "alignment.json"
 
-    with open(c1_path, "w", encoding="utf-8") as f:
-        f.write(c1_text)
-    with open(c2_path, "w", encoding="utf-8") as f:
-        f.write(c2_text)
-    with open(c3_path, "w", encoding="utf-8") as f:
-        f.write(c3_text)
+    for p, txt in [
+        (c1_path, c1_text),
+        (c2_path, c2_text),
+        (c3_path, c3_text),
+        (legacy_c1_path, c1_text),
+        (legacy_c2_path, c2_text),
+        (legacy_c3_path, c3_text),
+    ]:
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(txt)
+
+    try:
+        from pipeline.glossary_spotter import scan_transcript_for_glossary_terms
+        glossary_hits = scan_transcript_for_glossary_terms(raw_turns, clean_id)
+        with open(ep_dir / "glossary_hits.json", "w", encoding="utf-8") as f:
+            json.dump(glossary_hits, f, indent=2)
+    except Exception:
+        pass
 
     # Save parsed SRT (strip internal tokens helper)
     clean_cues = [

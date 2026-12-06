@@ -15,47 +15,77 @@ CLOUDINARY_FOLDER = "family-guy/episodes"
 MANIFEST_DEFAULT_PATH = os.path.join(os.path.dirname(__file__), "episode-manifest.json")
 
 
-def fetch_fandom_thumbnail(title: str) -> Dict[str, Any]:
-    """
-    Query the Family Guy Fandom Wiki API for an episode's lead image.
-    """
-    clean_title = title.strip()
-    if not clean_title:
-        raise ValueError("Episode title cannot be empty when querying Fandom Wiki.")
-
+def _query_fandom_pageimage(page_title: str, headers: Dict[str, str]) -> Optional[Dict[str, Any]]:
+    """Queries MediaWiki pageimages for a single title and returns page dict if found with image."""
     params = {
         "action": "query",
         "prop": "pageimages",
         "piprop": "original",
         "redirects": "1",
-        "titles": clean_title,
+        "titles": page_title,
         "format": "json",
         "formatversion": "2",
     }
-    headers = {
-        "User-Agent": "FamilyGuyGuysPodcastThumbnailImporter/1.0 (personal editorial podcast site)",
-        "Accept": "application/json, text/plain, */*",
-    }
-
     resp = requests.get(WIKI_API, params=params, headers=headers, timeout=15)
     resp.raise_for_status()
     data = resp.json()
-
     pages = data.get("query", {}).get("pages", [])
     if not pages or pages[0].get("missing"):
-        raise ValueError(f"No Fandom Wiki page found for '{clean_title}'.")
-
+        return None
     page = pages[0]
     source_url = page.get("original", {}).get("source")
     if not source_url:
-        raise ValueError(f"No lead thumbnail image available on Fandom Wiki for '{page.get('title')}'.")
-
+        return None
     return {
         "fandom_page": page.get("title"),
         "source_url": source_url,
         "width": page.get("original", {}).get("width"),
         "height": page.get("original", {}).get("height"),
     }
+
+
+def fetch_fandom_thumbnail(title: str, custom_page_title: Optional[str] = None) -> Dict[str, Any]:
+    """
+    Query the Family Guy Fandom Wiki API for an episode's lead image.
+    Falls back to MediaWiki search API when OMDb title punctuation/articles differ from Fandom
+    (e.g. 'A Picture Is Worth 1,000 Bucks' -> 'A Picture is Worth a 1,000 Bucks').
+    """
+    clean_title = (custom_page_title or title or "").strip()
+    if not clean_title:
+        raise ValueError("Episode title cannot be empty when querying Fandom Wiki.")
+
+    headers = {
+        "User-Agent": "FamilyGuyGuysPodcastThumbnailImporter/1.0 (personal editorial podcast site)",
+        "Accept": "application/json, text/plain, */*",
+    }
+
+    # 1. Exact title query
+    exact_res = _query_fandom_pageimage(clean_title, headers)
+    if exact_res:
+        return exact_res
+
+    # 2. Fallback to MediaWiki search API
+    search_params = {
+        "action": "query",
+        "list": "search",
+        "srsearch": clean_title,
+        "srlimit": "5",
+        "format": "json",
+        "formatversion": "2",
+    }
+    search_resp = requests.get(WIKI_API, params=search_params, headers=headers, timeout=15)
+    search_resp.raise_for_status()
+    search_hits = search_resp.json().get("query", {}).get("search", [])
+
+    for hit in search_hits:
+        cand_title = (hit.get("title") or "").strip()
+        if not cand_title or "/" in cand_title:
+            continue
+        cand_res = _query_fandom_pageimage(cand_title, headers)
+        if cand_res:
+            return cand_res
+
+    raise ValueError(f"No Fandom Wiki page found for '{clean_title}'.")
 
 
 def upload_thumbnail_to_cloudinary(

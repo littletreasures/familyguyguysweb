@@ -90,6 +90,8 @@ def run_step7_feed_sync(
     season: Optional[int] = None,
     episode_number: Optional[int] = None,
     canonical_podcast_url: str = "",
+    watch_status: str = "published",
+    youtube_url: str = "",
     dry_run: bool = True,
 ) -> Dict[str, Any]:
     """
@@ -188,15 +190,26 @@ def run_step7_feed_sync(
     if not dry_run and resolved_canonical_url is not None and validation_passed:
         import config
         from supabase import create_client
+        from validation import validate_url
         config.require_supabase_credentials()
         client = create_client(config.SUPABASE_URL, config.SUPABASE_SERVICE_KEY)
-        query = client.table("episodes").update({"podcast_url": resolved_canonical_url})
+        update_payload: Dict[str, Any] = {"podcast_url": resolved_canonical_url}
+        if watch_status and watch_status.strip().lower() in {"backlog", "watched", "recorded", "published"}:
+            update_payload["watch_status"] = watch_status.strip().lower()
+        if youtube_url and youtube_url.strip():
+            update_payload["youtube_url"] = validate_url(youtube_url.strip())
+        query = client.table("episodes").update(update_payload)
         if ep_season is not None and ep_num is not None:
             query = query.eq("season", ep_season).eq("episode_number", ep_num)
         else:
             query = query.eq("id", episode_id)
         query.execute()
-        log_audit_event("FEED_SYNC", episode_id, "LIVE", f"Updated podcast_url to {resolved_canonical_url}")
+        log_audit_event(
+            "FEED_SYNC",
+            episode_id,
+            "LIVE",
+            f"Updated podcast_url={resolved_canonical_url}, watch_status={update_payload.get('watch_status')}"
+        )
     else:
         log_audit_event(
             "FEED_SYNC",

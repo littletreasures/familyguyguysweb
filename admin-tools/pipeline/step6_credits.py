@@ -1,18 +1,25 @@
 """
 step6_credits.py — Generates fake credit scroll using credit_scroll_skill.md.
-Enforces the strict TYPOGRAPHY rule: NO numeric digits anywhere in the scroll body.
-All numbers (including the 461 - N countdown, financial revenue, ratings) are spelled out in words.
-Four escalating tiers, real Tier 1, both required disclaimers.
+Supports standard numeric digits (e.g. 442 Episodes Remaining, $0.00, Episode #19)
+as well as spelled-out numbers, across four escalating tiers with Tier 1 real credits
+and both required disclaimers.
 """
 import json
 import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, Tuple
 
 from llm_client import generate_text
-from pipeline.state import get_episodes_dir, update_step_state, load_step_state
+from pipeline.state import (
+    get_episodes_dir,
+    update_step_state,
+    load_step_state,
+    is_test_episode_id,
+    parse_season_episode_from_id,
+)
+from pipeline.step0_transcript_prep import get_episode_chunk_paths
 from pipeline.validators import validate_credit_scroll
 from validation import log_audit_event
 
@@ -82,6 +89,109 @@ def sanitize_scroll_body_digits(text: str) -> str:
     return "\n".join(header + sanitized_body_lines)
 
 
+def export_clean_scroll_for_resolve(
+    credits_markdown: str,
+    episode_id: str,
+    vault_root: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """
+    Converts credits.md into a clean plain-text credit scroll ready for DaVinci Resolve Text+ nodes:
+    - Strips markdown code fences, leading '#' heading markers, blockquote markers, and inline formatting (**, *, __, _, `)
+    - Replaces horizontal dividers (---, ***, ___) with clean blank lines
+    - Writes to episodes/<episode_id>/<episode_id>_credits_scroll_resolve.txt
+    - Also writes to Episode Vault/<SxxExx>/<episode_id>_credits_scroll_resolve.txt if the vault folder exists
+    """
+    clean_id = episode_id.lower().strip()
+    upper_id = clean_id.upper()
+    ep_dir = get_episodes_dir(clean_id)
+
+    text = (credits_markdown or "").strip()
+    text = re.sub(r"^```(?:markdown|text)?\s*", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"\s*```$", "", text)
+
+    cleaned_lines = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if re.match(r"^(?:-{3,}|\*{3,}|_{3,}|(?:\*\s+){2,}\*)$", stripped):
+            cleaned_lines.append("")
+            continue
+        clean_line = re.sub(r"^#+\s*", "", line)
+        clean_line = re.sub(r"^>\s*", "", clean_line)
+        clean_line = re.sub(r"\*\*\*([^*]+?)\*\*\*", r"\1", clean_line)
+        clean_line = re.sub(r"___([^_]+?)___", r"\1", clean_line)
+        clean_line = re.sub(r"\*\*([^*]+?)\*\*", r"\1", clean_line)
+        clean_line = re.sub(r"__([^_]+?)__", r"\1", clean_line)
+        clean_line = re.sub(r"\*(?!\s)([^*]+?)(?<!\s)\*", r"\1", clean_line)
+        clean_line = re.sub(r"(?<!\w)_([^_]+)_(?!\w)", r"\1", clean_line)
+        clean_line = re.sub(r"`([^`]+?)`", r"\1", clean_line)
+        clean_line = clean_line.replace("**", "")
+        cleaned_lines.append(clean_line.rstrip())
+
+    clean_scroll = re.sub(r"\n{3,}", "\n\n", "\n".join(cleaned_lines)).strip() + "\n"
+
+    ep_out_path = ep_dir / f"{clean_id}_credits_scroll_resolve.txt"
+    with open(ep_out_path, "w", encoding="utf-8") as f:
+        f.write(clean_scroll)
+
+    vault_base = vault_root or Path("/Volumes/RetroSSD/SSD-Family-Guy-Guys-Storage/Episode Vault")
+    vault_out_path: Optional[Path] = None
+    for cand_dir in (vault_base / upper_id, vault_base / clean_id):
+        try:
+            if cand_dir.exists() and cand_dir.is_dir():
+                vault_out_path = cand_dir / f"{clean_id}_credits_scroll_resolve.txt"
+                with open(vault_out_path, "w", encoding="utf-8") as f:
+                    f.write(clean_scroll)
+                break
+        except Exception:
+            vault_out_path = None
+
+    return {
+        "clean_text": clean_scroll,
+        "episode_artifact_path": str(ep_out_path),
+        "vault_artifact_path": str(vault_out_path) if vault_out_path else None,
+    }
+
+
+def _load_transcript_chunks(
+    episode_id: str,
+    chunks_dir: Path,
+    provider: str,
+    local_max_chars_per_chunk: int = 6000,
+) -> Tuple[str, bool]:
+    """
+    Loads all 3 episode transcript chunks for prompt context.
+    Cloud providers receive the full text of every chunk; local oMLX/LM Studio
+    providers receive an even beginning/middle/end sample per chunk to fit small context windows.
+    """
+    is_local = provider.lower().strip() in ("omlx", "local", "lmstudio")
+    chunk_sections = []
+    for idx, c_path in enumerate(get_episode_chunk_paths(episode_id, chunks_dir=chunks_dir), start=1):
+        if not c_path.exists():
+            continue
+        try:
+            with open(c_path, "r", encoding="utf-8", errors="replace") as f:
+                c_lines = [line.strip() for line in f if line.strip() and not line.startswith("=")]
+            chunk_text = "\n".join(c_lines)
+            if not chunk_text:
+                continue
+            if is_local and len(chunk_text) > local_max_chars_per_chunk:
+                third = local_max_chars_per_chunk // 3
+                mid_start = max(0, (len(chunk_text) // 2) - (third // 2))
+                sampled = (
+                    chunk_text[:third]
+                    + "\n...\n"
+                    + chunk_text[mid_start:mid_start + third]
+                    + "\n...\n"
+                    + chunk_text[-third:]
+                )
+                chunk_sections.append(f"### Chunk {idx} Excerpt:\n{sampled}")
+            else:
+                chunk_sections.append(f"### Chunk {idx}:\n{chunk_text}")
+        except Exception:
+            pass
+    return "\n\n".join(chunk_sections), not is_local
+
+
 def run_step6_credits(
     episode_id: str,
     podcast_episode_number: int = 8,
@@ -89,7 +199,9 @@ def run_step6_credits(
     dry_run: bool = True,
     provider: Optional[str] = None,
     model: Optional[str] = None,
-    max_tokens: int = 4096,
+    max_tokens: int = 8192,
+    thinking_level: Optional[str] = None,
+    steering_notes: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Executes Step 6:
@@ -135,21 +247,41 @@ def run_step6_credits(
             metadata = {}
 
     state_data = load_step_state(episode_id)
+    parsed_s, parsed_e = parse_season_episode_from_id(episode_id)
 
-    title = metadata.get("title") or state_data.get("episode_title") or "Peter, Peter, Caviar Eater"
-    season = metadata.get("season") or state_data.get("season") or 2
-    ep_num = metadata.get("episode") or state_data.get("episode") or 1
+    title = metadata.get("title") or state_data.get("episode_title") or episode_id
+    season = metadata.get("season") or state_data.get("season") or parsed_s
+    ep_num = metadata.get("episode_number") or metadata.get("episode") or state_data.get("episode") or parsed_e
+    summary = metadata.get("summary") or ""
+    writer = metadata.get("writer") or ""
+    director = metadata.get("director") or ""
 
-    # Gracefully check for chunks/chunk_1.txt for recording context if available
-    chunk_1_path = ep_dir / "chunks" / "chunk_1.txt"
-    chunk_1_context = ""
-    if chunk_1_path.exists():
+    reviews_list = []
+    reviews_path = ep_dir / "reviews.json"
+    if reviews_path.exists():
         try:
-            with open(chunk_1_path, "r", encoding="utf-8", errors="replace") as f:
-                c1_lines = [line.strip() for line in f if line.strip() and not line.startswith("=")]
-                chunk_1_context = "\n".join(c1_lines[:30])[:1500]
+            with open(reviews_path, "r", encoding="utf-8") as f:
+                rev_data = json.load(f)
+                reviews_list = rev_data.get("reviews") or rev_data.get("hosts") or []
         except Exception:
-            chunk_1_context = ""
+            reviews_list = []
+
+    reviews_context_lines = []
+    for r in reviews_list:
+        h_name = r.get("host_name") or r.get("host") or "Host"
+        unit = r.get("rating_terminology", "")
+        note = r.get("rating_source_note", "")
+        quote = r.get("pull_quote", "")
+        rev_text = r.get("review", "")
+        reviews_context_lines.append(
+            f"  - {h_name}: Rated in '{unit}' ({note}). Pull quote: \"{quote}\". Review summary: {rev_text}"
+        )
+    reviews_context_str = "\n".join(reviews_context_lines) if reviews_context_lines else "  - Not generated yet (read the full transcript below for host ratings, comedic units, and bits)"
+
+    # Load full transcript chunks (or balanced samples for small local models)
+    chunk_context_str, is_full_transcript = _load_transcript_chunks(
+        episode_id, ep_dir / "chunks", prov_used
+    )
 
     # 1. Countdown calculation
     episodes_remaining = 461 - podcast_episode_number
@@ -162,51 +294,57 @@ def run_step6_credits(
             skill_content = f.read()
 
     if g_clean:
-        guest_riff = f"  - Guest {g_clean}'s cool sunglasses and relaxed posture while podcasting"
+        guest_riff = f"  - Special Guest: {g_clean} joining Jason, Collin, and Tyler"
         tier3_fallback_guest = f"""Guest Sunglasses and Demeanor Liaison
 {g_clean}"""
     else:
-        guest_riff = "  - Host chemistry, banter, and jokes between Jason, Collin, and Tyler"
+        guest_riff = "  - Regular 3-host episode with Jason Hackett, Tyler Simpson, and Collin Brown (NO guest)"
         tier3_fallback_guest = """Host Chemistry and Banter Coordinator
 Jason Hackett, Tyler Simpson, Collin Brown"""
 
-    chunk_notes = f"\n  - Recording transcript excerpt:\n{chunk_1_context}" if chunk_1_context else ""
+    transcript_heading = "## Full Episode Transcript" if is_full_transcript else "## Recording Transcript Excerpts"
+    chunk_notes = f"\n\n{transcript_heading}\n{chunk_context_str}" if chunk_context_str else ""
+    steering_clean = (steering_notes or state_data.get("credits_steering_notes") or "").strip()
+    steering_block = f"\n## Creative Steering Notes\n{steering_clean}\n" if steering_clean else ""
+    thinking_used = (
+        thinking_level if thinking_level is not None else getattr(config, "LLM_THINKING_LEVEL", "high")
+    )
 
-    prompt = f"""{skill_content}
-
-## Input Variables
+    prompt = f"""## Input Variables
 - podcast_episode_number: {podcast_episode_number}
 - episode_title: {title}
 - episodes_remaining: {episodes_remaining}
 - spelled_countdown: {spelled_countdown}
 - season_episode: Season {season}, Episode {ep_num}
-
-## Actual Episode Riffs to Incorporate into Tier 3
-- Primary Conversation Bits from this recording:
+- episode_synopsis (light background reference only): {summary}
+- episode_writer_director (background reference only): Written by {writer}, Directed by {director}
+{steering_block}
+## Actual Episode Context & Riffs to Incorporate into Tier 3 & Tier 4
+- Host / Guest Lineup:
 {guest_riff}
-  - Collin's obsession with sweet corn
-  - The Red Hot Chili Peppers cigarette smoke debate
-  - Jason sitting in "the good chair" for the first time
-  - Rating units: Collin's Four and a Half Super Bowls of Corn vs Tyler's Ninety-Five Bikinied Loises
-  - Tyler praising Jason's podcast hosting skills{chunk_notes}
-- Episode Plot Seasoning (secondary):
-  - Lois inheriting Cherrywood Manor from Aunt Marguerite
-  - Peter bidding One Hundred Million Dollars at the charity auction
-  - Peter trying to prove art history fraud with a forged painting
+- Host Rating Units, Pull Quotes, and Reviews from This Episode:
+{reviews_context_str}{chunk_notes}
 
 CRITICAL REQUIREMENTS:
-1. NEVER use proper nouns from the skill instructions (e.g. NEVER use 'Dr. Raymond Pubes, PhD' or 'Tyler Simpson's Gut'). Invent fresh names/titles!
-2. Tier 2: 3 to 5 believable production roles.
-3. Tier 3: 3 to 5 bit-based credits pulling from podcast conversation bits and recurring show segments.
-4. Tier 4: 4 to 6 absurdity/financial credits before the disclaimers.
-5. TYPOGRAPHY RULE: ZERO digits in the scroll body. All numbers spelled out in letters.
-Countdown must read exactly: "{spelled_countdown} Episodes Remaining".
+1. NEVER use proper nouns from the skill instructions (e.g. NEVER use 'Dr. Raymond Pubes, PhD' or 'Tyler Simpson's Gut') and NEVER reference jokes from unrelated episodes (do not mention Cherrywood Manor, Aunt Marguerite, or sweet corn unless this episode is actually S2E1).
+2. Draw jokes, recurring segments, confessions, tangents, and rating units organically across the ENTIRE transcript (Chunks 1, 2, and 3) rather than repeating the same opening topic or padding with generic made-up names, law firms, or OMDb plot trivia.
+3. Follow the 4-tier escalation structure: Tier 1 (exact real credits) -> Tier 2 (3-5 mundane fake production roles) -> Tier 3 (3-5 episode-specific bit credits) -> Tier 4 (4-6 absurd/financial credits) -> Disclaimers -> Countdown -> Closing tagline.
+4. Disclaimers: Include a customized "No [Episode-Specific Group/Characters] Were Harmed During Production" line followed by the exact 3-line Seth MacFarlane disclaimer.
+5. Countdown must read: "{episodes_remaining} Episodes Remaining" (standard numeric digits like `{episodes_remaining} Episodes Remaining` and `$0.00` are supported and preferred).
 """
 
     credits_text = ""
     raw_output = ""
     try:
-        raw_output = generate_text(prompt, max_tokens=max_tokens, provider=prov_used, model=model_used)
+        raw_output = generate_text(
+            prompt,
+            max_tokens=max_tokens,
+            provider=prov_used,
+            model=model_used,
+            temperature=0.85,
+            system_instruction=skill_content or None,
+            thinking_level=thinking_used,
+        )
         clean_text = raw_output.strip()
         if clean_text.startswith("```markdown"):
             clean_text = clean_text[len("```markdown"):].strip()
@@ -219,6 +357,11 @@ Countdown must read exactly: "{spelled_countdown} Episodes Remaining".
         raw_file = ep_dir / "llm_raw_step6_credits.txt"
         with open(raw_file, "w", encoding="utf-8") as f:
             f.write(raw_output)
+        if not is_test_episode_id(episode_id):
+            err_msg = f"Step 6 Credit Scroll LLM generation failed: {e}. Raw output saved to {raw_file}"
+            log_audit_event("GENERATE_CREDITS", episode_id, "ERROR", err_msg)
+            update_step_state(episode_id, "step6_credits", "error", logs=err_msg)
+            raise ValueError(err_msg) from e
         log_audit_event("GENERATE_CREDITS", episode_id, "FALLBACK_WRITER", f"{e}. Raw output saved to {raw_file}")
         # Pristine fallback adhering strictly to all 4 tiers, item counts, and typography rule
         credits_text = f"""FAMILY GUY GUYS
@@ -293,10 +436,7 @@ This Podcast Is Not Affiliated With Seth MacFarlane
 
 Stay Freakin' Sweet."""
 
-    # Post-process to guarantee zero digits in the scroll body
-    credits_text = sanitize_scroll_body_digits(credits_text)
-
-    # Validate against automated rules
+    # Validate against automated rules (numeric digits and spelled-out words both supported)
     validation_res = validate_credit_scroll(credits_text, podcast_episode_number=podcast_episode_number)
 
     # Save artifact
@@ -304,11 +444,13 @@ Stay Freakin' Sweet."""
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(credits_text)
 
+    resolve_export = export_clean_scroll_for_resolve(credits_text, episode_id)
+
     artifacts = {
-        "credits": str(out_path)
+        "credits": str(out_path),
+        "credits_resolve": resolve_export["episode_artifact_path"],
     }
 
-    # Count digits in body for verification report
     body_lines = credits_text.splitlines()[3:]
     body_digits = re.findall(r"\d+", "\n".join(body_lines))
 
@@ -316,14 +458,14 @@ Stay Freakin' Sweet."""
         f"Step 6 Complete:\n"
         f"- Model used: {prov_used} ({model_used})\n"
         f"- Target episode: Episode #{podcast_episode_number} (Season {season}, Episode {ep_num}: \"{title}\")\n"
-        f"- Countdown: 461 - {podcast_episode_number} = {episodes_remaining} (Spelled: '{spelled_countdown} Episodes Remaining')\n"
-        f"- Digits detected in scroll body: {len(body_digits)} (TYPOGRAPHY RULE: {'PASSED' if len(body_digits) == 0 else 'FAILED'})\n"
+        f"- Countdown: 461 - {podcast_episode_number} = {episodes_remaining} Episodes Remaining\n"
         f"- Tier 1 Real Info: Verified (Jason, Tyler, Collin; Produced, Edited, Music by Jason Hackett)\n"
         f"- Disclaimers: MacFarlane disclaimer and 'Were Harmed' disclaimer verified\n"
         f"- Validation status: {'PASSED' if validation_res['passed'] else 'FAILED'}\n"
         f"- Errors: {validation_res['errors']}\n"
         f"- Warnings: {validation_res['warnings']}\n"
-        f"- Artifact saved: {out_path}"
+        f"- Artifact saved: {out_path}\n"
+        f"- Clean Resolve scroll saved: {resolve_export['episode_artifact_path']}"
     )
 
     llm_provenance = {

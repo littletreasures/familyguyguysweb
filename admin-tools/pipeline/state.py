@@ -14,6 +14,7 @@ STATE_DIR = Path(__file__).resolve().parent.parent / "state"
 DEFAULT_EPISODES_ROOT = Path(__file__).resolve().parent.parent.parent / "episodes"
 
 STEP_NAMES = [
+    "step0a_chunking",
     "step0_transcript_prep",
     "step1_metadata",
     "step2_reviews",
@@ -71,14 +72,108 @@ def get_state_file_path(episode_id: str) -> Path:
     return STATE_DIR / f"{episode_id.lower().strip()}.json"
 
 
+def parse_season_episode_from_id(episode_id: str) -> tuple[int, int]:
+    """Extracts (season, episode) from an episode ID like 's02e10' or 's1e4'. Defaults to (2, 1)."""
+    import re
+    m = re.match(r"^s(\d+)e(\d+)", episode_id.strip(), re.IGNORECASE)
+    if m:
+        return int(m.group(1)), int(m.group(2))
+    return 2, 1
+
+
+def infer_default_paths(
+    episode_id: str,
+    season: Optional[int] = None,
+    episode: Optional[int] = None,
+) -> tuple[str, str]:
+    """Infers likely Riverside transcript and Whisper SRT file paths for an episode if they exist on disk."""
+    if season is None or episode is None:
+        parsed_s, parsed_e = parse_season_episode_from_id(episode_id)
+        season = season if season is not None else parsed_s
+        episode = episode if episode is not None else parsed_e
+    clean_id = episode_id.lower().strip()
+    upper_id = clean_id.upper()
+    short_id = f"s{season}e{episode}"
+    short_upper = short_id.upper()
+
+    vault_root = Path("/Volumes/RetroSSD/SSD-Family-Guy-Guys-Storage/Episode Vault")
+    srt_root = Path("/Users/jrhackett/models/whisper/transcripts")
+
+    riverside_candidates = [
+        vault_root / clean_id / f"{clean_id}.txt",
+        vault_root / upper_id / f"{clean_id}.txt",
+        vault_root / upper_id / f"{upper_id}.txt",
+        vault_root / short_id / f"{short_id}.txt",
+    ]
+    riverside_path = ""
+    for cand in riverside_candidates:
+        try:
+            if cand.exists():
+                riverside_path = str(cand)
+                break
+        except Exception:
+            pass
+    if not riverside_path:
+        riverside_path = str(vault_root / clean_id / f"{clean_id}.txt")
+
+    srt_candidates = [
+        srt_root / f"{upper_id}Final.srt",
+        srt_root / f"{upper_id}full.srt",
+        srt_root / f"{clean_id}final.srt",
+        srt_root / f"{short_upper}Final.srt",
+        vault_root / upper_id / f"{upper_id}Final.srt",
+        vault_root / upper_id / f"{upper_id}.srt",
+        vault_root / clean_id / f"{clean_id}.srt",
+    ]
+    srt_path = ""
+    for cand in srt_candidates:
+        try:
+            if cand.exists():
+                srt_path = str(cand)
+                break
+        except Exception:
+            pass
+    if not srt_path:
+        srt_path = str(srt_root / f"{upper_id}Final.srt")
+
+    return riverside_path, srt_path
+
+
+def _backfill_title_from_metadata_artifact(clean_id: str) -> str:
+    """Reads title from episodes/<clean_id>/metadata.json if present on disk."""
+    try:
+        meta_path = DEFAULT_EPISODES_ROOT / clean_id / "metadata.json"
+        if meta_path.exists():
+            with open(meta_path, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+            title = (meta.get("title") or "").strip()
+            if title:
+                return title
+    except Exception:
+        pass
+    return ""
+
+
+def _chunks_exist_on_disk(clean_id: str) -> bool:
+    """Returns True if chunk 1 already exists in episodes/<clean_id>/chunks/."""
+    try:
+        chunks_dir = DEFAULT_EPISODES_ROOT / clean_id / "chunks"
+        if (chunks_dir / f"{clean_id}chunk_1.txt").exists() or (chunks_dir / "chunk_1.txt").exists():
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def create_initial_state(
     episode_id: str,
-    season: int = 1,
-    episode: int = 1,
+    season: Optional[int] = None,
+    episode: Optional[int] = None,
     podcast_episode_number: Optional[int] = None,
     episode_title: str = "",
     guest_name: str = "",
     youtube_url: str = "",
+    watch_status: str = "published",
     canonical_podcast_url: str = "",
     riverside_transcript_path: str = "",
     srt_path: str = "",
@@ -91,12 +186,26 @@ def create_initial_state(
     """Creates a fresh state dictionary for an episode."""
     import config
 
+    parsed_s, parsed_e = parse_season_episode_from_id(episode_id)
+    if season is None:
+        season = parsed_s
+    if episode is None:
+        episode = parsed_e
+    if podcast_episode_number is None:
+        podcast_episode_number = (7 + episode) if season == 2 else episode
+
+    if not riverside_transcript_path or not srt_path:
+        def_riv, def_srt = infer_default_paths(episode_id, season, episode)
+        riverside_transcript_path = riverside_transcript_path or def_riv
+        srt_path = srt_path or def_srt
+
     # Enforce test episode locked to dry_run
     if is_test_episode_id(episode_id):
         dry_run = True
 
     default_prov = llm_provider or getattr(config, "LLM_PROVIDER", "gemini")
-    default_mod = llm_model or getattr(config, "DEFAULT_PROVIDER_MODELS", {}).get(default_prov, "")
+    default_mod = llm_model or getattr(config, "DEFAULT_PROVIDER_MODELS", {}).get(default_prov, "gemini-4-argon")
+    default_thinking = getattr(config, "LLM_THINKING_LEVEL", "high")
 
     steps = {}
     for step in STEP_NAMES:
@@ -118,6 +227,7 @@ def create_initial_state(
         "episode_title": episode_title,
         "guest_name": guest_name,
         "youtube_url": youtube_url,
+        "watch_status": watch_status,
         "canonical_podcast_url": canonical_podcast_url,
         "riverside_transcript_path": riverside_transcript_path,
         "srt_path": srt_path,
@@ -126,6 +236,9 @@ def create_initial_state(
         "dry_run": dry_run,
         "llm_provider": default_prov,
         "llm_model": default_mod,
+        "llm_thinking_level": default_thinking,
+        "youtube_steering_notes": "",
+        "credits_steering_notes": "",
         "source_metadata": {},
         "created_at": datetime.now(timezone.utc).isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat(),
@@ -145,8 +258,26 @@ def load_episode_state(episode_id: str) -> Dict[str, Any]:
             if is_test_episode_id(clean_id):
                 state["dry_run"] = True
             state.setdefault("canonical_podcast_url", "")
+            state.setdefault("youtube_url", "")
+            state.setdefault("watch_status", "published")
             state.setdefault("transcript_intro", "")
             state.setdefault("transcript_seo_description", "")
+            state.setdefault("llm_thinking_level", getattr(config, "LLM_THINKING_LEVEL", "high"))
+            state.setdefault("youtube_steering_notes", "")
+            state.setdefault("credits_steering_notes", "")
+            if not (state.get("episode_title") or "").strip():
+                backfilled_title = _backfill_title_from_metadata_artifact(clean_id)
+                if backfilled_title:
+                    state["episode_title"] = backfilled_title
+            # Upgrade deprecated default model in saved state selector
+            if state.get("llm_provider") == "gemini" and state.get("llm_model") in {
+                "gemini-3.7-flash",
+                "gemini-2.5-pro",
+                "gemini-2.5-flash",
+                "gemini-1.5-pro",
+                "gemini-1.5-flash",
+            }:
+                state["llm_model"] = "gemini-4-argon"
             if "steps" not in state:
                 state["steps"] = {}
             for step in STEP_NAMES:
@@ -159,10 +290,27 @@ def load_episode_state(episode_id: str) -> Dict[str, Any]:
                         "validation": {"passed": True, "errors": [], "warnings": []},
                         "approved": False,
                     }
+            if state["steps"]["step0a_chunking"].get("status") == "pending" and _chunks_exist_on_disk(clean_id):
+                state["steps"]["step0a_chunking"]["status"] = "done"
             return state
         except Exception:
             pass
-    return create_initial_state(clean_id)
+    init_state = create_initial_state(clean_id)
+    if not (init_state.get("episode_title") or "").strip():
+        backfilled_title = _backfill_title_from_metadata_artifact(clean_id)
+        if backfilled_title:
+            init_state["episode_title"] = backfilled_title
+    if _chunks_exist_on_disk(clean_id):
+        init_state["steps"]["step0a_chunking"]["status"] = "done"
+    return init_state
+
+
+def reset_step_state(episode_id: str) -> Dict[str, Any]:
+    """Resets an episode's state file back to initial state and saves it."""
+    clean_id = episode_id.lower().strip()
+    fresh = create_initial_state(clean_id)
+    save_episode_state(clean_id, fresh)
+    return fresh
 
 
 def save_episode_state(episode_id: str, state: Dict[str, Any]) -> None:
@@ -205,11 +353,14 @@ def update_step_state(
     if source_metadata is not None:
         state.setdefault("source_metadata", {}).update(source_metadata)
     if llm_provenance is not None:
-        step_data["llm_provenance"] = {
+        prov_entry = {
             "provider": llm_provenance.get("provider"),
             "model": llm_provenance.get("model"),
             "generated_at": llm_provenance.get("generated_at") or datetime.now(timezone.utc).isoformat(),
         }
+        if llm_provenance.get("humanizer") is not None:
+            prov_entry["humanizer"] = llm_provenance["humanizer"]
+        step_data["llm_provenance"] = prov_entry
 
     state["steps"][step_name] = step_data
     save_episode_state(episode_id, state)

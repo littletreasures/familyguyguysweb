@@ -119,6 +119,7 @@ def validate_credit_scroll(
         return {"passed": False, "errors": ["Credits text is empty."], "warnings": []}
 
     lines = text.splitlines()
+    text_lower = text.lower()
 
     # 1. Fixed Tier 1 requirements
     t1_required_names = ["Jason Hackett", "Tyler Simpson", "Collin Brown"]
@@ -126,11 +127,11 @@ def validate_credit_scroll(
         if name not in text:
             errors.append(f"Tier 1 missing required host name: '{name}'")
 
-    if "Produced by" not in text or "Jason Hackett" not in text:
+    if "produced by" not in text_lower or "jason hackett" not in text_lower:
         errors.append("Tier 1 missing 'Produced by Jason Hackett'")
-    if "Edited by" not in text:
+    if "edited by" not in text_lower:
         errors.append("Tier 1 missing 'Edited by Jason Hackett'")
-    if "Theme Music by" not in text:
+    if "theme music by" not in text_lower:
         errors.append("Tier 1 missing 'Theme Music by Jason Hackett'")
 
     # 2. Disclaimer checks
@@ -140,22 +141,8 @@ def validate_credit_scroll(
     if not re.search(r"No .* Were Harmed", text, re.IGNORECASE):
         errors.append("Missing required disclaimer: 'No [X] Were Harmed During Production'")
 
-    # 3. Typography rule: No digits in the scroll body
-    # Only allowed in header: e.g. "Episode #001" or "Episode 2" or "FAMILY GUY GUYS"
-    body_lines = lines[3:] if len(lines) > 3 else lines
-    body_text = "\n".join(body_lines)
-
-    digit_matches = list(re.finditer(r"\d+", body_text))
-    if digit_matches:
-        found_digits = [m.group(0) for m in digit_matches]
-        errors.append(
-            f"TYPOGRAPHY RULE VIOLATION: Numerical digits found in credit scroll body: {found_digits}. "
-            "All numbers must be spelled out in letters (e.g. 'Four Hundred Fifty-Three')."
-        )
-
-    # 4. Reject proper nouns copied verbatim from the skill file instructions
+    # 3. Reject proper nouns copied verbatim from the skill file instructions
     forbidden_skill_names = ["dr. raymond pubes", "raymond pubes", "tyler simpson's gut"]
-    text_lower = text.lower()
     for fname in forbidden_skill_names:
         if fname in text_lower:
             warnings.append(
@@ -163,7 +150,7 @@ def validate_credit_scroll(
                 "Invent fresh, episode-specific names rather than reusing instructions."
             )
 
-    # 5. Tier item-count validation
+    # 4. Tier item-count validation
     blocks = [b.strip() for b in re.split(r"\n\s*---\s*\n", text.strip()) if b.strip()]
     if len(blocks) >= 5:
         tier2_items = [item.strip() for item in re.split(r"\n\s*\n", blocks[2]) if item.strip()]
@@ -184,13 +171,10 @@ def validate_credit_scroll(
         if len(tier4_items) < 4 or len(tier4_items) > 6:
             warnings.append(f"Tier 4 has {len(tier4_items)} absurdity/financial credits. Recommended range: 4-6 items.")
 
-    # 6. Countdown check
+    # 5. Countdown check (accepts either standard numerals like "443 Episodes Remaining" or spelled-out words)
     if podcast_episode_number is not None:
-        remaining = 461 - podcast_episode_number
-        if "Episodes Remaining" not in text:
+        if "episodes remaining" not in text_lower:
             errors.append("Missing '[X] Episodes Remaining' countdown line.")
-        elif podcast_episode_number == 8 and "Four Hundred Fifty-Three Episodes Remaining" not in text:
-            warnings.append("Expected countdown 'Four Hundred Fifty-Three Episodes Remaining' for episode 8.")
 
     return {
         "passed": len(errors) == 0,
@@ -205,29 +189,61 @@ def extract_quoted_score(note: str, scale_max: float) -> Optional[float]:
         return None
     note_lower = note.lower()
 
-    # Match ratio patterns like '95/100' or '95 out of 100'
-    m_ratio = re.search(r"(\d+(?:\.\d+)?)\s*(?:/|\s*out of\s*)\s*(\d+)", note_lower)
+    # 1. Match direct or unit-separated ratio patterns like '95/100', '95 out of 100',
+    #    or '75 John Mayer sphere demons out of 100 / one hundred'
+    m_ratio = re.search(
+        r"\b(\d+(?:\.\d+)?)\b(?:\s+[\w'-]+){0,8}?\s*(?:/|\bout of\b)\s*(?:\d+|one hundred|a hundred|five)\b",
+        note_lower,
+    )
     if m_ratio:
         return float(m_ratio.group(1))
 
-    # Match common spelled-out numbers
-    spelled_map = {
-        "ninety-five": 95.0, "ninety five": 95.0,
-        "ninety": 90.0, "eighty-five": 85.0, "eighty": 80.0,
-        "four and a half": 4.5, "four and three quarters": 4.75,
-        "four": 4.0, "three and a half": 3.5, "three": 3.0,
-        "two and a half": 2.5, "two": 2.0, "one and a half": 1.5, "one": 1.0,
-    }
-    for phrase, val in spelled_map.items():
-        if phrase in note_lower:
-            return val
+    # Strip scale denominators ("out of one hundred", "out of 100", "out of five", "out of 5")
+    # so words like "one" in "out of one hundred" never false-match as a score of 1.0.
+    cleaned_note = re.sub(
+        r"\bout of\s+(?:one hundred|a hundred|five|100|5)\b",
+        " ",
+        note_lower,
+    )
+    cleaned_note = re.sub(r"/\s*(?:100|5)\b", " ", cleaned_note)
 
-    # Match isolated float/integer
-    m_num = re.search(r"(\d+(?:\.\d+)?)", note_lower)
+    # 2. Match isolated float/integer in cleaned note before spelled words
+    m_num = re.search(r"\b(\d+(?:\.\d+)?)\b", cleaned_note)
     if m_num:
         val = float(m_num.group(1))
         if val != scale_max or scale_max == 5:
             return val
+
+    # 3. Match common spelled-out numbers with word boundaries
+    spelled_map = {
+        "one hundred": 100.0,
+        "ninety-five": 95.0, "ninety five": 95.0,
+        "ninety": 90.0,
+        "eighty-five": 85.0, "eighty five": 85.0,
+        "eighty": 80.0,
+        "seventy-five": 75.0, "seventy five": 75.0,
+        "seventy": 70.0,
+        "sixty-five": 65.0, "sixty five": 65.0,
+        "sixty": 60.0,
+        "fifty": 50.0,
+        "four and three quarters": 4.75,
+        "four and a half": 4.5,
+        "four and a quarter": 4.25,
+        "four": 4.0,
+        "three and three quarters": 3.75,
+        "three and a half": 3.5,
+        "three and a quarter": 3.25,
+        "three": 3.0,
+        "two and a half": 2.5,
+        "two": 2.0,
+        "one and a half": 1.5,
+        "five": 5.0,
+        "one": 1.0,
+    }
+    for phrase, val in spelled_map.items():
+        if re.search(rf"\b{re.escape(phrase)}\b", cleaned_note):
+            if val != scale_max or scale_max == 5:
+                return val
 
     return None
 
@@ -354,18 +370,22 @@ def validate_reviews_data(reviews_data: Dict[str, Any], guest_name: Optional[str
             except (ValueError, TypeError):
                 errors.append(f"Invalid rating value '{rating}' for {host}.")
 
-        rev_text = r.get("review", "").strip()
+        rev_text = (r.get("review") or "").strip()
         if not rev_text:
             errors.append(f"Review text for {host} is empty.")
         else:
             errors.extend(check_first_person_review(host, rev_text))
 
-        if not r.get("pull_quote", "").strip():
+        if not (r.get("pull_quote") or "").strip():
             warnings.append(f"Pull quote for {host} is empty.")
 
         # Check precision drift between rating and raw stated score in rating_source_note
-        scale_max = float(r.get("rating_scale_max", 5))
-        note = r.get("rating_source_note", "")
+        raw_scale_max = r.get("rating_scale_max")
+        try:
+            scale_max = float(raw_scale_max) if raw_scale_max is not None else 5.0
+        except (ValueError, TypeError):
+            scale_max = 5.0
+        note = r.get("rating_source_note") or ""
         if r_val is not None and note:
             quoted_score = extract_quoted_score(note, scale_max)
             if quoted_score is not None:

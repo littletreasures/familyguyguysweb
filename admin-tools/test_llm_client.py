@@ -95,5 +95,74 @@ Hope this helps!"""
         self.assertEqual(_extract_json("```json\n{}\n```"), {})
 
 
+class TestGenerateTextConfig(unittest.TestCase):
+    """Unit tests for generate_text forwarding system_instruction, temperature, and thinking_level."""
+
+    def test_gemini_forwards_system_instruction_temperature_and_thinking_level(self):
+        from unittest.mock import MagicMock, patch
+        from google.genai import types
+        from llm_client import generate_text
+
+        captured = {}
+        mock_client = MagicMock()
+
+        def fake_generate_content(**kwargs):
+            captured.update(kwargs)
+            resp = MagicMock()
+            resp.text = "Humanized output"
+            return resp
+
+        mock_client.models.generate_content.side_effect = fake_generate_content
+
+        with patch("google.genai.Client", return_value=mock_client):
+            out = generate_text(
+                "Rewrite this",
+                max_tokens=4096,
+                provider="gemini",
+                model="gemini-4-hydrogen",
+                temperature=0.8,
+                system_instruction="Follow humanizer skill",
+                thinking_level="high",
+            )
+
+        self.assertEqual(out, "Humanized output")
+        cfg = captured["config"]
+        self.assertEqual(cfg.system_instruction, "Follow humanizer skill")
+        self.assertAlmostEqual(cfg.temperature, 0.8)
+        self.assertEqual(cfg.max_output_tokens, 16384)
+        self.assertIsNotNone(cfg.thinking_config)
+        self.assertEqual(cfg.thinking_config.thinking_level, types.ThinkingLevel.HIGH)
+
+    def test_gemini_retries_without_thinking_config_if_unsupported(self):
+        from unittest.mock import MagicMock, patch
+        from llm_client import generate_text
+
+        calls = []
+        mock_client = MagicMock()
+
+        def fake_generate_content(**kwargs):
+            calls.append(kwargs["config"])
+            if len(calls) == 1:
+                raise RuntimeError("Thinking is not supported on this model")
+            resp = MagicMock()
+            resp.text = "Fallback success"
+            return resp
+
+        mock_client.models.generate_content.side_effect = fake_generate_content
+
+        with patch("google.genai.Client", return_value=mock_client):
+            out = generate_text(
+                "Hello",
+                provider="gemini",
+                model="gemini-legacy",
+                thinking_level="high",
+            )
+
+        self.assertEqual(out, "Fallback success")
+        self.assertEqual(len(calls), 2)
+        self.assertIsNotNone(calls[0].thinking_config)
+        self.assertIsNone(calls[1].thinking_config)
+
+
 if __name__ == "__main__":
     unittest.main()

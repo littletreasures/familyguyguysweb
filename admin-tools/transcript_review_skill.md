@@ -23,13 +23,12 @@ This skill covers two related editorial pipelines:
    (e.g. "I was gonna say four... actually four and a quarter... no, four").
    Always use the last number they commit to before moving on.
 3. **Normalize all ratings to a 0–5 scale ("Quahogs"), even fractional.**
-   Hosts may use invented scales (e.g. "thirty-seven out of a hundred
-   gigades," "four bicuspids out of five," a percentage, or their own
+   Hosts may use invented scales (e.g. "37/100 gigades," "4 out of 5 bicuspids," a percentage, or their own
    made-up unit). Convert mathematically to the nearest 0.25 increment on a
    0–5 scale. Show your conversion math is correct — a percentage X% out of
    100 becomes (X/100)*5. Round sensibly. Also extract the host's actual
    rating terminology unit (e.g. "Paul Reisers", "Giggitys", "Baby Teeth")
-   and the host's raw maximum scale value (usually 5 or 100).
+   and the host's raw maximum scale value (usually 5 or 100). Always write scores and ratings using standard numeric digits (e.g. `4.5`, `4.25/5`, `95/100`) in `review` and `rating_source_note` rather than spelling out numbers in words.
 4. **Attribute every rating/quote to the correct speaker.** Use the speaker
    labels present in the transcript exactly as given.
 5. **If a host's rating or review content is genuinely absent or unclear**

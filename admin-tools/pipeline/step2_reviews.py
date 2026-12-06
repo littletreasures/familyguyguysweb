@@ -14,6 +14,7 @@ from llm_client import generate_text, _extract_json
 from supabase_upsert import build_review_rows, upsert_reviews
 from validation import validate_review_dict, log_audit_event
 from pipeline.state import get_episodes_dir, update_step_state, assert_safe_publish, is_test_episode_id
+from pipeline.step0_transcript_prep import get_episode_chunk_paths
 from pipeline.validators import validate_reviews_data
 
 
@@ -72,6 +73,7 @@ def synthesize_reviews_from_chunks(
     provider: Optional[str] = None,
     model: Optional[str] = None,
     max_tokens: int = 4096,
+    thinking_level: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Synthesizes reviews across all 3 chunks:
@@ -96,7 +98,7 @@ Extract each speaker's FINAL stated rating, custom rating unit, scale max, 2-5 s
 You MUST include an entry in 'reviews' for each of the four speakers: Jason, Collin, Tyler, and {g_name}.
 Look across all 3 chunks for running bits, but extract the FINAL stated score (usually in chunk 3).
 Store ratings normalized to a 0.0 - 5.0 scale with full floating point precision (e.g. 4.75 for 95/100, do not round to 4.8).
-Keep the host's raw stated score verbatim in rating_source_note (e.g. 'Stated as ninety-five bikinied Lois out of one hundred').
+Write all scores and ratings using standard numeric digits (e.g. '4.5 out of 5', '95/100 bikinied Lois') in both 'review' and 'rating_source_note', converting any spelled-out ASR numbers from the transcript into digits.
 rating_scale_max is the host's stated scale (5 or 100).
 
 MANDATORY FIRST-PERSON (POV) REQUIREMENT:
@@ -129,7 +131,7 @@ You MUST include an entry in 'reviews' for each of the three hosts: Jason, Colli
 Do NOT include any guests or fourth speakers as there was no guest on this episode.
 Look across all 3 chunks for running bits, but extract the FINAL stated score (usually in chunk 3).
 Store ratings normalized to a 0.0 - 5.0 scale with full floating point precision (e.g. 4.75 for 95/100, do not round to 4.8).
-Keep the host's raw stated score verbatim in rating_source_note (e.g. 'Stated as ninety-five bikinied Lois out of one hundred').
+Write all scores and ratings using standard numeric digits (e.g. '4.5 out of 5', '95/100 bikinied Lois') in both 'review' and 'rating_source_note', converting any spelled-out ASR numbers from the transcript into digits.
 rating_scale_max is the host's stated scale (5 or 100).
 
 MANDATORY FIRST-PERSON (POV) REQUIREMENT:
@@ -155,8 +157,9 @@ Return ONLY a JSON object matching this schema:
 }}
 """
 
-    ratings_idx = chunk_3_text.lower().rfind("rating")
-    ratings_slice = chunk_3_text[max(0, ratings_idx - 500):] if ratings_idx != -1 else chunk_3_text[-16000:]
+    # Pass the full Chunk 3 (where final ratings always occur near the end),
+    # capped at the last 24,000 chars only if a chunk is unusually large.
+    ratings_slice = chunk_3_text[-24000:]
 
     combined_input = f"""## Chunk 1 Highlights (Intro & Early Beats):
 {json.dumps(c1_signals['rating_signals'], indent=2)}
@@ -164,17 +167,22 @@ Return ONLY a JSON object matching this schema:
 ## Chunk 2 Highlights (Mid-Episode & Guest Riffs):
 {json.dumps(c2_signals['rating_signals'], indent=2)}
 
-## Chunk 3 Highlights (Complete Ratings Segment & Closing Wrap):
+## Chunk 3 Rating Signals:
+{json.dumps(c3_signals['rating_signals'], indent=2)}
+
+## Chunk 3 Full Transcript (Ratings Segment & Closing Wrap):
 {ratings_slice}
 """
 
     raw_llm = ""
     try:
         raw_llm = generate_text(
-            f"{system_prompt}\n\n{combined_input}",
+            combined_input,
             max_tokens=max_tokens,
             provider=provider,
-            model=model
+            model=model,
+            system_instruction=system_prompt,
+            thinking_level=thinking_level,
         )
         reviews_data = _extract_json(raw_llm)
         return reviews_data
@@ -202,12 +210,14 @@ def run_step2_reviews(
     confirm_phrase: str = "",
     provider: Optional[str] = None,
     model: Optional[str] = None,
-    max_tokens: int = 4096,
+    max_tokens: int = 8192,
+    use_existing_artifact: bool = False,
+    thinking_level: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Executes Step 2:
     1. Cleans up any prior raw error file.
-    2. Loads chunk_1.txt, chunk_2.txt, chunk_3.txt from episodes/<episode_id>/chunks/.
+    2. Loads chunk_1.txt, chunk_2.txt, chunk_3.txt from episodes/<episode_id>/chunks/ (or loads existing reviews.json when use_existing_artifact=True).
     3. Runs per-chunk analysis and cross-chunk synthesis using specified LLM provider/model.
     4. Validates review schema and host coverage (hard-fails if unknown host appears when guest_name is None).
     5. Writes local artifact episodes/<episode_id>/reviews.json (including guest).
@@ -238,33 +248,37 @@ def run_step2_reviews(
 
     assert_safe_publish(episode_id, dry_run)
 
-    c1_path = ep_dir / "chunks" / "chunk_1.txt"
-    c2_path = ep_dir / "chunks" / "chunk_2.txt"
-    c3_path = ep_dir / "chunks" / "chunk_3.txt"
+    reviews_path = ep_dir / "reviews.json"
+    if use_existing_artifact and reviews_path.exists():
+        with open(reviews_path, "r", encoding="utf-8") as f:
+            reviews_data = json.load(f)
+    else:
+        c1_path, c2_path, c3_path = get_episode_chunk_paths(episode_id, chunks_dir=ep_dir / "chunks")
 
-    if not c1_path.exists() or not c2_path.exists() or not c3_path.exists():
-        err = f"Missing chunks in {ep_dir / 'chunks'}. Run Step 0 first."
-        update_step_state(episode_id, "step2_reviews", "error", logs=err)
-        raise FileNotFoundError(err)
+        if not c1_path.exists() or not c2_path.exists() or not c3_path.exists():
+            err = f"Missing chunks in {ep_dir / 'chunks'}. Run Step 0a (Chunking) or Step 0b first."
+            update_step_state(episode_id, "step2_reviews", "error", logs=err)
+            raise FileNotFoundError(err)
 
-    with open(c1_path, "r", encoding="utf-8") as f:
-        c1_text = f.read()
-    with open(c2_path, "r", encoding="utf-8") as f:
-        c2_text = f.read()
-    with open(c3_path, "r", encoding="utf-8") as f:
-        c3_text = f.read()
+        with open(c1_path, "r", encoding="utf-8") as f:
+            c1_text = f.read()
+        with open(c2_path, "r", encoding="utf-8") as f:
+            c2_text = f.read()
+        with open(c3_path, "r", encoding="utf-8") as f:
+            c3_text = f.read()
 
-    # 1. Synthesize across all 3 chunks
-    reviews_data = synthesize_reviews_from_chunks(
-        chunk_1_text=c1_text,
-        chunk_2_text=c2_text,
-        chunk_3_text=c3_text,
-        episode_id=episode_id,
-        guest_name=g_name,
-        provider=prov_used,
-        model=model_used,
-        max_tokens=max_tokens,
-    )
+        # 1. Synthesize across all 3 chunks
+        reviews_data = synthesize_reviews_from_chunks(
+            chunk_1_text=c1_text,
+            chunk_2_text=c2_text,
+            chunk_3_text=c3_text,
+            episode_id=episode_id,
+            guest_name=g_name,
+            provider=prov_used,
+            model=model_used,
+            max_tokens=max_tokens,
+            thinking_level=thinking_level,
+        )
 
     # 2. Automated machine validation (enforces guest_name)
     val_result = validate_reviews_data(reviews_data, guest_name=g_name)
@@ -274,7 +288,6 @@ def run_step2_reviews(
         raise ValueError(err_msg)
 
     # 3. Save local artifact: episodes/<episode_id>/reviews.json (PRESERVES GUEST)
-    reviews_path = ep_dir / "reviews.json"
     with open(reviews_path, "w", encoding="utf-8") as f:
         json.dump(reviews_data, f, indent=2)
 

@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Dict, Any, Optional
 
-from pipeline.state import get_episodes_dir, update_step_state, assert_safe_publish
+from pipeline.state import get_episodes_dir, update_step_state, assert_safe_publish, is_test_episode_id
 from thumbnail_service import (
     fetch_fandom_thumbnail,
     upload_thumbnail_to_cloudinary,
@@ -26,13 +26,14 @@ def run_step4_thumbnails(
     episode_title: Optional[str] = None,
     season: Optional[int] = None,
     dry_run: bool = True,
-    mock_upload: bool = True
+    mock_upload: Optional[bool] = None,
+    fandom_page_override: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Executes Step 4:
-    1. Reads title/season from episodes/<episode_id>/metadata.json if not provided.
-    2. Queries Family Guy Fandom Wiki for lead episode image (with mock fallback if offline/sandbox).
-    3. Uploads image to Cloudinary (mocked in dry_run mode).
+    1. Reads title/season from episodes/<episode_id>/metadata.json if not provided (or if stale default).
+    2. Queries Family Guy Fandom Wiki for lead episode image (with mock fallback only for test fixtures).
+    3. Uploads image to Cloudinary in live mode (or when mock_upload=False).
     4. Gated update to Supabase `episodes` table (respecting assert_safe_publish).
     5. Saves artifact to episodes/<episode_id>/thumbnail.json.
     6. Updates state.
@@ -42,45 +43,67 @@ def run_step4_thumbnails(
     # Hard guard against unauthorized live writes on test episodes
     assert_safe_publish(episode_id, dry_run=dry_run)
 
+    clean_id = episode_id.lower().strip()
     ep_dir = get_episodes_dir(episode_id)
     metadata_path = ep_dir / "metadata.json"
 
-    title = episode_title
-    ep_season = season
-
-    if (not title or ep_season is None) and metadata_path.exists():
+    meta_title = None
+    meta_season = None
+    if metadata_path.exists():
         try:
             with open(metadata_path, "r", encoding="utf-8") as f:
                 meta = json.load(f)
-            title = title or meta.get("title")
-            ep_season = ep_season if ep_season is not None else meta.get("season")
+            meta_title = meta.get("title")
+            meta_season = meta.get("season")
         except Exception:
             pass
 
+    title = (episode_title or "").strip()
+    # If caller passed the old hardcoded S02E01 default on a different episode, prefer metadata.json title
+    if meta_title and (
+        not title
+        or (title == "Peter, Peter, Caviar Eater" and clean_id not in {"s02e01", "s2e1", "s02e99"})
+    ):
+        title = meta_title
+
+    ep_season = season if season is not None else meta_season
+
     if not title:
-        title = "Family Guy Episode"
+        if is_test_episode_id(clean_id):
+            title = "Peter, Peter, Caviar Eater"
+        else:
+            err = f"Episode title is required to fetch Fandom thumbnail for '{clean_id}'. Run Step 1 (Metadata) or enter the Episode Title first."
+            update_step_state(episode_id, "step4_thumbnails", "error", logs=err)
+            raise ValueError(err)
 
-    clean_id = episode_id.lower().strip()
-
-    # 1. Fetch from Fandom Wiki (with offline / sandbox fallback)
+    # 1. Fetch from Fandom Wiki (with offline / sandbox fallback ONLY for test fixtures)
     fandom_result = None
+    lookup_title = (fandom_page_override or "").strip() or title
     try:
-        fandom_result = fetch_fandom_thumbnail(title)
-        log_audit_event("FETCH_FANDOM_THUMBNAIL", clean_id, "SUCCESS", f"Found Fandom image for '{title}'")
+        fandom_result = fetch_fandom_thumbnail(lookup_title)
+        log_audit_event("FETCH_FANDOM_THUMBNAIL", clean_id, "SUCCESS", f"Found Fandom image for '{lookup_title}'")
     except Exception as e:
-        log_audit_event("FETCH_FANDOM_THUMBNAIL", clean_id, "WARN", f"Fandom query fell back to offline fixture: {e}")
-        fandom_result = {
-            "fandom_page": title,
-            "source_url": f"https://static.wikia.nocookie.net/familyguy/images/archive/{clean_id}.png",
-            "width": 1280,
-            "height": 720,
-            "is_mock": True,
-            "note": f"Offline/mock fallback used ({e})"
-        }
+        if is_test_episode_id(clean_id):
+            log_audit_event("FETCH_FANDOM_THUMBNAIL", clean_id, "WARN", f"Fandom query fell back to offline fixture: {e}")
+            fandom_result = {
+                "fandom_page": title,
+                "source_url": f"https://static.wikia.nocookie.net/familyguy/images/archive/{clean_id}.png",
+                "width": 1280,
+                "height": 720,
+                "is_mock": True,
+                "note": f"Offline/mock fallback used ({e})"
+            }
+        else:
+            err = f"Step 4 Fandom Wiki lookup failed for title '{title}': {e}"
+            log_audit_event("FETCH_FANDOM_THUMBNAIL", clean_id, "ERROR", err)
+            update_step_state(episode_id, "step4_thumbnails", "error", logs=err)
+            raise ValueError(err) from e
 
-    # 2. Cloudinary Upload (mocked if dry_run or mock_upload)
+    # 2. Cloudinary Upload
+    # In live mode (dry_run=False), ALWAYS perform a real Cloudinary upload unless explicitly mocked for a test fixture.
+    should_mock = mock_upload if mock_upload is not None else (dry_run or is_test_episode_id(clean_id))
     cloudinary_result = None
-    if dry_run or mock_upload:
+    if should_mock:
         public_id = f"{CLOUDINARY_FOLDER}/{clean_id}"
         secure_url = f"https://res.cloudinary.com/familyguyguys/image/upload/v1720000000/{public_id}.jpg"
         cloudinary_result = {
@@ -93,12 +116,20 @@ def run_step4_thumbnails(
         }
         log_audit_event("UPLOAD_CLOUDINARY", clean_id, "DRY_RUN", f"Simulated Cloudinary upload to {public_id}")
     else:
-        cloudinary_result = upload_thumbnail_to_cloudinary(
-            source_url=fandom_result["source_url"],
-            episode_id=clean_id,
-            title=title,
-            season=ep_season,
-        )
+        try:
+            cloudinary_result = upload_thumbnail_to_cloudinary(
+                source_url=fandom_result["source_url"],
+                episode_id=clean_id,
+                title=title,
+                season=ep_season,
+            )
+            cloudinary_result["is_mock"] = False
+            log_audit_event("UPLOAD_CLOUDINARY", clean_id, "SUCCESS", f"Uploaded to Cloudinary: {cloudinary_result.get('secure_url')}")
+        except Exception as e:
+            err = f"Step 4 Cloudinary upload failed for '{clean_id}': {e}"
+            log_audit_event("UPLOAD_CLOUDINARY", clean_id, "ERROR", err)
+            update_step_state(episode_id, "step4_thumbnails", "error", logs=err)
+            raise ValueError(err) from e
 
     # 3. Supabase Record Update (Review Section Thumbnail only)
     db_result = update_episode_thumbnail_record(

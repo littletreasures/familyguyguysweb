@@ -17,11 +17,11 @@ def normalize_speaker_name(raw_name: str) -> str:
         raise ValueError(f"Generic speaker label '{cleaned}' is forbidden. Provide actual host/guest name.")
 
     lowered = cleaned.lower()
-    if lowered in {"jason"}:
+    if lowered in {"jason", "jason_hackett", "jason hackett"}:
         return "Jason"
-    if lowered in {"collin", "colin"}:
+    if lowered in {"collin", "colin", "sex_mcfarland", "collin brown", "colin brown"}:
         return "Collin"
-    if lowered in {"tyler"}:
+    if lowered in {"tyler", "peener_griffin", "tyler simpson"}:
         return "Tyler"
 
     return cleaned

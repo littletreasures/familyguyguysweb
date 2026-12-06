@@ -204,6 +204,15 @@ class TestSkillAndPipelinePromptDirectives(unittest.TestCase):
         self.assertIn("STRICT PROHIBITION ON THIRD PERSON", content)
         self.assertIn("Never write about the host in the third person", content)
 
+    def test_step2_and_skill_prompts_instruct_numeric_digits_for_scores(self):
+        step2_file = Path(__file__).parent / "pipeline" / "step2_reviews.py"
+        skill_file = Path(__file__).parent / "transcript_review_skill.md"
+        step2_content = step2_file.read_text(encoding="utf-8")
+        skill_content = skill_file.read_text(encoding="utf-8")
+        self.assertIn("standard numeric digits", step2_content)
+        self.assertNotIn("Stated as ninety-five bikinied Lois out of one hundred", step2_content)
+        self.assertIn("standard numeric digits", skill_content)
+
 
 if __name__ == "__main__":
     unittest.main()

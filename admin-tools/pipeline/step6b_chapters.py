@@ -13,7 +13,7 @@ from typing import Dict, Any, List, Optional, Tuple
 
 import config
 from llm_client import generate_text, _extract_json
-from pipeline.state import get_episodes_dir, update_step_state
+from pipeline.state import get_episodes_dir, update_step_state, parse_season_episode_from_id
 from pipeline.validators import validate_youtube_description
 
 
@@ -69,9 +69,10 @@ def generate_chapters_with_llm(
     season: int,
     episode: int,
     summary: str = "",
+    reviews_context: str = "",
     provider: Optional[str] = None,
     model: Optional[str] = None,
-    max_tokens: int = 2048,
+    max_tokens: int = 8192,
 ) -> Optional[List[Dict[str, Any]]]:
     """
     Prompts LLM to analyze dialogue samples across the episode timeline and identify 6-9 major chapter beats.
@@ -89,8 +90,8 @@ def generate_chapters_with_llm(
     if total_runtime <= 60.0:
         return None
 
-    # Sample ~60-80 evenly spaced cues across the entire runtime
-    step_sec = max(60.0, total_runtime / 70.0)
+    # Sample ~70-85 evenly spaced cues across the entire runtime
+    step_sec = max(50.0, total_runtime / 75.0)
     samples = []
     last_t = -step_sec
     for s in matched:
@@ -99,21 +100,22 @@ def generate_chapters_with_llm(
             ts = format_seconds_to_timestamp(t)
             speaker = s.get("speaker", "Host")
             snip = s.get("text", "").strip().replace("\n", " ")
-            if len(snip) > 130:
-                snip = snip[:130] + "..."
+            if len(snip) > 150:
+                snip = snip[:150] + "..."
             samples.append(f"[{ts}] {speaker}: {snip}")
             last_t = t
 
     timeline_text = "\n".join(samples)
 
     prompt = f"""You are the podcast editor for Family Guy Guys (Jason, Collin, Tyler).
-Analyze the sampled timeline of podcast dialogue for this episode and generate 6 to 9 YouTube video chapters.
+Analyze the sampled timeline of podcast dialogue for this episode and generate 6 to 9 specific, engaging YouTube video chapters.
 
 Episode Details:
 - Show: Family Guy Guys
 - Episode: Family Guy Season {season} Episode {episode} "{episode_title}"
 - Synopsis: {summary or "Family Guy episode review podcast."}
 - Total Duration: ~{int(total_runtime // 60)} minutes
+{reviews_context}
 
 Sampled Dialogue Timeline (with SRT timecodes):
 ---
@@ -121,15 +123,12 @@ Sampled Dialogue Timeline (with SRT timecodes):
 ---
 
 Requirements:
-1. Chapter 1 MUST start at 00:00 and MUST be titled: "Cold Open: [Topic of their opening banter before the episode discussion begins]". Identify what they actually banter about in the cold open from the timeline.
-2. The remaining chapters (5 to 8 additional chapters) should mark major topic shifts in chronological order:
-   - Episode introduction / kickoff (when they introduce the episode)
-   - Act I discussion / key plot points
-   - Act II discussion / key plot points
-   - Act III / Climax / memorable bits
-   - Host Ratings & Scores (near the end where they score/rate the episode)
-   - Closing Thoughts and Outro
-3. Each chapter title must be descriptive, listener-friendly, straight quotes only (no curly quotes, no em-dashes, no en-dashes, no double hyphens).
+1. Chapter 1 MUST start at 00:00 and MUST be titled: "Cold Open: [Specific topic(s) of their opening banter before the episode discussion begins]". Identify what they actually banter about in the cold open from the timeline.
+2. The remaining chapters (5 to 8 additional chapters) MUST mark major topic shifts in chronological order with SPECIFIC, episode-grounded titles:
+   - DO NOT use generic boilerplate titles like "Act I", "Act II: Discussion and Key Bits", "Act III: Climax and Resolution", or "Episode Intro".
+   - Instead, name the actual plot storylines, specific cutaway gags, character debates, and comedy tangents the hosts are discussing at that point in the timeline (e.g., "Peter Sent to Death Camp & Sensitivity Training", "Thelma vs. Lois and the Women's Retreat", "Final Ratings: [Host Rating Units]").
+   - Include a chapter near the end for their final ratings/scores and a final chapter for closing thoughts/outro if distinct.
+3. Each chapter title must be concise (3 to 9 words), listener-friendly, straight quotes only (no curly quotes, no em-dashes, no en-dashes, no double hyphens).
 4. Provide the approximate start time in seconds (integer or float) for each chapter based on the timeline cues above.
 
 Return ONLY a JSON list of objects matching this exact format:
@@ -140,12 +139,10 @@ Return ONLY a JSON list of objects matching this exact format:
 """
     try:
         raw_text = generate_text(prompt, max_tokens=max_tokens, provider=prov_used, model=model_used)
-        # Strip markdown fences if present
-        clean = raw_text.strip()
-        match = re.search(r"```(?:json)?\s*(.*?)\s*```", clean, re.DOTALL)
-        if match:
-            clean = match.group(1).strip()
+        clean = _extract_json(raw_text)
         parsed = json.loads(clean)
+        if isinstance(parsed, dict) and "chapters" in parsed and isinstance(parsed["chapters"], list):
+            parsed = parsed["chapters"]
         if isinstance(parsed, list) and len(parsed) >= 4:
             beats = []
             for idx, item in enumerate(parsed):
@@ -158,8 +155,8 @@ Return ONLY a JSON list of objects matching this exact format:
                     })
             if beats:
                 return beats
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"[Step 6b] Warning: LLM chapter generation failed ({e}); falling back to dynamic beats.")
 
     return None
 
@@ -171,6 +168,7 @@ def derive_chapters_from_alignment(
     season: int = 1,
     episode: int = 1,
     summary: str = "",
+    reviews_context: str = "",
     provider: Optional[str] = None,
     model: Optional[str] = None,
     custom_beats: Optional[List[Dict[str, Any]]] = None,
@@ -203,6 +201,7 @@ def derive_chapters_from_alignment(
             season=season,
             episode=episode,
             summary=summary,
+            reviews_context=reviews_context,
             provider=provider,
             model=model,
         )
@@ -341,10 +340,30 @@ def run_step6b_chapters(
         except Exception:
             pass
 
+    parsed_s, parsed_e = parse_season_episode_from_id(episode_id)
     ep_title = meta.get("title", "")
-    ep_season = meta.get("season", 1)
-    ep_num = meta.get("episode", meta.get("episode_number", 1))
+    ep_season = meta.get("season", parsed_s)
+    ep_num = meta.get("episode", meta.get("episode_number", parsed_e))
     ep_summary = meta.get("summary", "")
+
+    reviews_context = ""
+    reviews_path = ep_dir / "reviews.json"
+    if reviews_path.exists():
+        try:
+            with open(reviews_path, "r", encoding="utf-8") as f:
+                rev_data = json.load(f)
+            host_lines = []
+            for h in (rev_data.get("reviews") or rev_data.get("hosts") or []):
+                h_name = h.get("host_name") or h.get("host") or ""
+                h_score = h.get("rating") if h.get("rating") is not None else h.get("score_normalized_10", "")
+                host_lines.append(
+                    f"- {h_name}: {h_score}/5 "
+                    f"({h.get('rating_terminology', '')}) — {h.get('rating_source_note', '')}"
+                )
+            if host_lines:
+                reviews_context = "Host Ratings & Units Context:\n" + "\n".join(host_lines)
+        except Exception:
+            pass
 
     if custom_chapters:
         chapters = custom_chapters
@@ -357,6 +376,7 @@ def run_step6b_chapters(
             season=ep_season,
             episode=ep_num,
             summary=ep_summary,
+            reviews_context=reviews_context,
             provider=prov_used,
             model=model_used,
         )

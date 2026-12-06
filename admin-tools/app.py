@@ -23,9 +23,23 @@ from thumbnail_service import (
 )
 
 from mission_control import render_mission_control
+from theme import apply_fgg_theme
 
 st.set_page_config(page_title="Family Guy Guys — Mission Control", layout="wide")
-st.title("🐔 Family Guy Guys — Production Admin Tools")
+apply_fgg_theme()
+
+st.markdown(
+    """
+    <div class="fgg-hero-banner">
+        <div>
+            <h1>🐔 FAMILY GUY GUYS — MISSION CONTROL</h1>
+            <div class="fgg-subtitle">Production Admin & Publishing Pipeline • Retro Editorial Edition</div>
+        </div>
+        <div class="fgg-badge">LOCAL ADMIN</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 # Credential Status Notice
 if not config.SUPABASE_URL or not config.SUPABASE_SERVICE_KEY:
