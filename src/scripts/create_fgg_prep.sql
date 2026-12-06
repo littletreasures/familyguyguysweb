@@ -1,39 +1,38 @@
 -- ============================================================================
--- Migration: FGG Prep Companion App (`prep_episodes`, `prep_clips`, `prep_settings`)
+-- Migration: FGG Prep Companion App (`prep_episodes`, `prep_clips`, `prep_settings`, `prep_pin_state`)
 -- ============================================================================
 -- Run this migration in the Supabase Dashboard -> SQL Editor for your
 -- familyguyguys.com project. It uses `prep_*` prefixed tables so it never
 -- collides with the live `public.episodes` table.
 --
--- IMPORTANT — PRODUCTION HOST PIN SETUP:
--- By default, this script seeds the shared Host PIN as '1999' (dev fallback).
--- Immediately change the PIN by running:
+-- IMPORTANT — PRODUCTION HOST PASSPHRASE SETUP (REQUIRED BEFORE USE):
+-- This script intentionally does NOT seed a default PIN/passphrase.
+-- `prep_verify_pin` and all host/admin RPCs fail closed until you insert a
+-- strong bcrypt-hashed passphrase into `public.prep_settings`:
 --
---   UPDATE public.prep_settings
---   SET value = encode(extensions.digest(convert_to('YOUR_SECRET_PIN', 'UTF8'), 'sha256'), 'hex'),
---       updated_at = now()
---   WHERE key = 'host_pin_hash';
+--   INSERT INTO public.prep_settings (key, value)
+--   VALUES (
+--     'host_pin_hash',
+--     extensions.crypt('REPLACE_WITH_STRONG_PASSPHRASE', extensions.gen_salt('bf', 10))
+--   )
+--   ON CONFLICT (key) DO UPDATE
+--   SET value = EXCLUDED.value,
+--       updated_at = now();
 --
--- Or replace '1999' in the INSERT below before executing this file.
+-- To clear an accidental 15-minute lockout after setting/changing your passphrase:
+--   UPDATE public.prep_pin_state SET failed_attempts = 0, locked_until = NULL, updated_at = now() WHERE id = 1;
 -- ============================================================================
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 
 -- ============================================================================
--- 1. PREP SETTINGS (Server-side PIN hash storage; locked to service_role/RPC)
+-- 1. PREP SETTINGS & PIN LOCKOUT STATE (Locked to service_role / DEFINER RPCs)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.prep_settings (
   key text PRIMARY KEY,
   value text NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
-INSERT INTO public.prep_settings (key, value)
-VALUES (
-  'host_pin_hash',
-  encode(extensions.digest(convert_to('1999', 'UTF8'), 'sha256'), 'hex')
-)
-ON CONFLICT (key) DO NOTHING;
 
 ALTER TABLE public.prep_settings ENABLE ROW LEVEL SECURITY;
 
@@ -45,8 +44,29 @@ CREATE POLICY "Service role full access on prep_settings"
   USING (true)
   WITH CHECK (true);
 
+CREATE TABLE IF NOT EXISTS public.prep_pin_state (
+  id integer PRIMARY KEY CHECK (id = 1),
+  failed_attempts integer NOT NULL DEFAULT 0 CHECK (failed_attempts >= 0),
+  locked_until timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+INSERT INTO public.prep_pin_state (id, failed_attempts, locked_until)
+VALUES (1, 0, NULL)
+ON CONFLICT (id) DO NOTHING;
+
+ALTER TABLE public.prep_pin_state ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Service role full access on prep_pin_state" ON public.prep_pin_state;
+CREATE POLICY "Service role full access on prep_pin_state"
+  ON public.prep_pin_state
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
 -- ============================================================================
--- 2. PREP EPISODES
+-- 2. PREP EPISODES (No direct anon/authenticated access; read via RPCs)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.prep_episodes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -73,12 +93,6 @@ ALTER TABLE public.prep_episodes ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Prep episodes are readable by everyone" ON public.prep_episodes;
 DROP POLICY IF EXISTS "Service role full access on prep_episodes" ON public.prep_episodes;
 
-CREATE POLICY "Prep episodes are readable by everyone"
-  ON public.prep_episodes
-  FOR SELECT
-  TO anon, authenticated
-  USING (true);
-
 CREATE POLICY "Service role full access on prep_episodes"
   ON public.prep_episodes
   FOR ALL
@@ -87,17 +101,33 @@ CREATE POLICY "Service role full access on prep_episodes"
   WITH CHECK (true);
 
 -- ============================================================================
--- 3. PREP CLIPS
+-- 3. PREP CLIPS (Constrained columns; no direct anon/authenticated access)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.prep_clips (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   episode_id uuid NOT NULL REFERENCES public.prep_episodes(id) ON DELETE CASCADE,
-  submitter_name text NOT NULL CHECK (length(trim(submitter_name)) > 0),
-  timestamp_sec integer NOT NULL CHECK (timestamp_sec >= 0),
-  timestamp_display text NOT NULL,
-  title text NOT NULL CHECK (length(trim(title)) > 0),
-  context_note text NOT NULL DEFAULT '',
-  glossary_tag text NOT NULL DEFAULT 'General',
+  submitter_name text NOT NULL
+    CHECK (length(trim(submitter_name)) BETWEEN 1 AND 60),
+  timestamp_sec integer NOT NULL
+    CHECK (timestamp_sec BETWEEN 0 AND 14400),
+  timestamp_display text NOT NULL
+    CHECK (length(trim(timestamp_display)) BETWEEN 4 AND 12),
+  title text NOT NULL
+    CHECK (length(trim(title)) BETWEEN 1 AND 140),
+  context_note text NOT NULL DEFAULT ''
+    CHECK (length(context_note) <= 500),
+  glossary_tag text NOT NULL DEFAULT 'General'
+    CHECK (glossary_tag IN (
+      'General',
+      'Dud/Stud/Pud',
+      'Gagger''s Gold',
+      'Structurehead Cap',
+      'Oof of the Ep',
+      'Stewie Gay Watch',
+      'Continuity Error',
+      'Mentat Moment',
+      'Chubtext'
+    )),
   hide_tag_from_others boolean NOT NULL DEFAULT false,
   is_active boolean NOT NULL DEFAULT true,
   is_backup boolean NOT NULL DEFAULT false,
@@ -113,18 +143,6 @@ DROP POLICY IF EXISTS "Prep clips are readable by everyone" ON public.prep_clips
 DROP POLICY IF EXISTS "Anyone can submit prep clips" ON public.prep_clips;
 DROP POLICY IF EXISTS "Service role full access on prep_clips" ON public.prep_clips;
 
-CREATE POLICY "Prep clips are readable by everyone"
-  ON public.prep_clips
-  FOR SELECT
-  TO anon, authenticated
-  USING (true);
-
-CREATE POLICY "Anyone can submit prep clips"
-  ON public.prep_clips
-  FOR INSERT
-  TO anon, authenticated
-  WITH CHECK (true);
-
 CREATE POLICY "Service role full access on prep_clips"
   ON public.prep_clips
   FOR ALL
@@ -133,11 +151,12 @@ CREATE POLICY "Service role full access on prep_clips"
   WITH CHECK (true);
 
 -- ============================================================================
--- 4. SECURITY DEFINER RPC FUNCTIONS (Host PIN-Protected Mutations)
+-- 4. SECURITY DEFINER RPC FUNCTIONS
 -- ============================================================================
 
--- Helper: Verify shared host PIN against SHA-256 hash in prep_settings
-CREATE OR REPLACE FUNCTION public.prep_verify_pin(p_pin text)
+-- Internal-only helper (NOT granted to anon/authenticated): verifies bcrypt PIN
+-- and enforces active lockout state without mutating failed_attempts.
+CREATE OR REPLACE FUNCTION public.prep_check_pin_readonly(p_pin text)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -145,9 +164,17 @@ SET search_path = public, extensions
 AS $$
 DECLARE
   v_expected_hash text;
-  v_candidate_hash text;
+  v_locked_until timestamptz;
 BEGIN
   IF p_pin IS NULL OR length(trim(p_pin)) = 0 THEN
+    RETURN false;
+  END IF;
+
+  SELECT locked_until INTO v_locked_until
+  FROM public.prep_pin_state
+  WHERE id = 1;
+
+  IF v_locked_until IS NOT NULL AND v_locked_until > now() THEN
     RETURN false;
   END IF;
 
@@ -156,12 +183,260 @@ BEGIN
   WHERE key = 'host_pin_hash'
   LIMIT 1;
 
-  IF v_expected_hash IS NULL THEN
+  IF v_expected_hash IS NULL OR length(v_expected_hash) = 0 THEN
     RETURN false;
   END IF;
 
-  v_candidate_hash := encode(extensions.digest(convert_to(trim(p_pin), 'UTF8'), 'sha256'), 'hex');
-  RETURN v_candidate_hash = v_expected_hash;
+  RETURN extensions.crypt(trim(p_pin), v_expected_hash) = v_expected_hash;
+END;
+$$;
+
+-- Public PIN verifier with 5-attempt / 15-minute brute-force lockout.
+-- Never raises on wrong PIN so prep_pin_state updates always commit.
+CREATE OR REPLACE FUNCTION public.prep_verify_pin(p_pin text)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_expected_hash text;
+  v_state public.prep_pin_state;
+  v_next_attempts integer;
+  v_next_lock timestamptz;
+BEGIN
+  SELECT value INTO v_expected_hash
+  FROM public.prep_settings
+  WHERE key = 'host_pin_hash'
+  LIMIT 1;
+
+  IF v_expected_hash IS NULL OR length(v_expected_hash) = 0 THEN
+    RETURN jsonb_build_object('ok', false, 'reason', 'not_configured');
+  END IF;
+
+  INSERT INTO public.prep_pin_state (id, failed_attempts, locked_until)
+  VALUES (1, 0, NULL)
+  ON CONFLICT (id) DO NOTHING;
+
+  SELECT * INTO v_state
+  FROM public.prep_pin_state
+  WHERE id = 1
+  FOR UPDATE;
+
+  IF v_state.locked_until IS NOT NULL AND v_state.locked_until > now() THEN
+    RETURN jsonb_build_object(
+      'ok', false,
+      'reason', 'locked',
+      'locked_until', v_state.locked_until,
+      'attempts_remaining', 0
+    );
+  END IF;
+
+  IF p_pin IS NOT NULL
+     AND length(trim(p_pin)) > 0
+     AND extensions.crypt(trim(p_pin), v_expected_hash) = v_expected_hash THEN
+    UPDATE public.prep_pin_state
+    SET failed_attempts = 0,
+        locked_until = NULL,
+        updated_at = now()
+    WHERE id = 1;
+
+    RETURN jsonb_build_object('ok', true);
+  END IF;
+
+  v_next_attempts := CASE
+    WHEN v_state.locked_until IS NOT NULL AND v_state.locked_until <= now() THEN 1
+    ELSE coalesce(v_state.failed_attempts, 0) + 1
+  END;
+
+  IF v_next_attempts >= 5 THEN
+    v_next_lock := now() + interval '15 minutes';
+  ELSE
+    v_next_lock := NULL;
+  END IF;
+
+  UPDATE public.prep_pin_state
+  SET failed_attempts = v_next_attempts,
+      locked_until = v_next_lock,
+      updated_at = now()
+  WHERE id = 1;
+
+  RETURN jsonb_build_object(
+    'ok', false,
+    'reason', CASE WHEN v_next_lock IS NOT NULL THEN 'locked' ELSE 'invalid' END,
+    'locked_until', v_next_lock,
+    'attempts_remaining', greatest(0, 5 - v_next_attempts)
+  );
+END;
+$$;
+
+-- List all prep episodes (PIN-gated for Host Hub; prevents bulk transcript scraping)
+CREATE OR REPLACE FUNCTION public.prep_list_episodes(p_pin text)
+RETURNS SETOF public.prep_episodes
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  IF NOT public.prep_check_pin_readonly(p_pin) THEN
+    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
+  END IF;
+
+  RETURN QUERY
+  SELECT *
+  FROM public.prep_episodes
+  ORDER BY recording_at DESC NULLS LAST, created_at DESC;
+END;
+$$;
+
+-- Fetch a single prep episode by exact code (keeps /prep/:code & ?guest=1 working without bulk listing)
+CREATE OR REPLACE FUNCTION public.prep_get_episode(p_code text)
+RETURNS SETOF public.prep_episodes
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_clean_code text;
+BEGIN
+  v_clean_code := upper(trim(coalesce(p_code, '')));
+  IF length(v_clean_code) = 0 THEN
+    RETURN;
+  END IF;
+
+  RETURN QUERY
+  SELECT *
+  FROM public.prep_episodes
+  WHERE upper(code) = v_clean_code
+  LIMIT 1;
+END;
+$$;
+
+-- List clips for an episode; masks hidden glossary_tag values in SQL unless
+-- p_reveal_hidden = true AND a valid host PIN is provided.
+CREATE OR REPLACE FUNCTION public.prep_list_clips(
+  p_episode_id uuid,
+  p_pin text DEFAULT NULL,
+  p_reveal_hidden boolean DEFAULT false
+)
+RETURNS SETOF public.prep_clips
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_can_reveal boolean;
+BEGIN
+  v_can_reveal := coalesce(p_reveal_hidden, false) AND public.prep_check_pin_readonly(p_pin);
+
+  RETURN QUERY
+  SELECT
+    c.id,
+    c.episode_id,
+    c.submitter_name,
+    c.timestamp_sec,
+    c.timestamp_display,
+    c.title,
+    c.context_note,
+    CASE
+      WHEN c.hide_tag_from_others AND NOT v_can_reveal THEN 'HIDDEN'
+      ELSE c.glossary_tag
+    END AS glossary_tag,
+    c.hide_tag_from_others,
+    c.is_active,
+    c.is_backup,
+    c.created_at
+  FROM public.prep_clips c
+  WHERE c.episode_id = p_episode_id
+  ORDER BY c.timestamp_sec ASC, c.created_at ASC;
+END;
+$$;
+
+-- Submit a clip for an open episode (enforces status = 'open', clip cap <= 60, and tag/length checks)
+CREATE OR REPLACE FUNCTION public.prep_create_clip(
+  p_episode_id uuid,
+  p_submitter_name text,
+  p_timestamp_sec integer,
+  p_timestamp_display text,
+  p_title text,
+  p_context_note text DEFAULT '',
+  p_glossary_tag text DEFAULT 'General',
+  p_hide_tag_from_others boolean DEFAULT false,
+  p_is_active boolean DEFAULT true,
+  p_is_backup boolean DEFAULT false
+)
+RETURNS public.prep_clips
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_status text;
+  v_clip_count integer;
+  v_clean_submitter text;
+  v_clean_ts_display text;
+  v_clean_title text;
+  v_clean_note text;
+  v_clean_tag text;
+  v_is_backup boolean;
+  v_is_active boolean;
+  v_row public.prep_clips;
+BEGIN
+  SELECT status INTO v_status
+  FROM public.prep_episodes
+  WHERE id = p_episode_id;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Episode not found' USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_status <> 'open' THEN
+    RAISE EXCEPTION 'Submissions are closed for this episode' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT count(*) INTO v_clip_count
+  FROM public.prep_clips
+  WHERE episode_id = p_episode_id;
+
+  IF v_clip_count >= 60 THEN
+    RAISE EXCEPTION 'Clip limit reached for this episode' USING ERRCODE = '54000';
+  END IF;
+
+  v_clean_submitter := trim(coalesce(p_submitter_name, ''));
+  v_clean_ts_display := trim(coalesce(p_timestamp_display, ''));
+  v_clean_title := trim(coalesce(p_title, ''));
+  v_clean_note := trim(coalesce(p_context_note, ''));
+  v_clean_tag := coalesce(nullif(trim(coalesce(p_glossary_tag, '')), ''), 'General');
+  v_is_backup := coalesce(p_is_backup, false);
+  v_is_active := CASE WHEN v_is_backup THEN false ELSE coalesce(p_is_active, true) END;
+
+  INSERT INTO public.prep_clips (
+    episode_id,
+    submitter_name,
+    timestamp_sec,
+    timestamp_display,
+    title,
+    context_note,
+    glossary_tag,
+    hide_tag_from_others,
+    is_active,
+    is_backup
+  )
+  VALUES (
+    p_episode_id,
+    v_clean_submitter,
+    coalesce(p_timestamp_sec, 0),
+    v_clean_ts_display,
+    v_clean_title,
+    v_clean_note,
+    v_clean_tag,
+    coalesce(p_hide_tag_from_others, false),
+    v_is_active,
+    v_is_backup
+  )
+  RETURNING * INTO v_row;
+
+  RETURN v_row;
 END;
 $$;
 
@@ -193,8 +468,8 @@ DECLARE
   v_clean_chat text;
   v_clean_status text;
 BEGIN
-  IF NOT public.prep_verify_pin(p_pin) THEN
-    RAISE EXCEPTION 'Invalid host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_pin_readonly(p_pin) THEN
+    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
   END IF;
 
   v_clean_code := upper(trim(coalesce(p_code, '')));
@@ -278,8 +553,8 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 BEGIN
-  IF NOT public.prep_verify_pin(p_pin) THEN
-    RAISE EXCEPTION 'Invalid host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_pin_readonly(p_pin) THEN
+    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
   END IF;
 
   DELETE FROM public.prep_episodes WHERE id = p_id;
@@ -302,8 +577,8 @@ AS $$
 DECLARE
   v_row public.prep_clips;
 BEGIN
-  IF NOT public.prep_verify_pin(p_pin) THEN
-    RAISE EXCEPTION 'Invalid host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_pin_readonly(p_pin) THEN
+    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
   END IF;
 
   UPDATE public.prep_clips
@@ -342,16 +617,16 @@ AS $$
 DECLARE
   v_row public.prep_clips;
 BEGIN
-  IF NOT public.prep_verify_pin(p_pin) THEN
-    RAISE EXCEPTION 'Invalid host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_pin_readonly(p_pin) THEN
+    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
   END IF;
 
   UPDATE public.prep_clips
   SET
-    timestamp_sec = greatest(0, coalesce(p_timestamp_sec, 0)),
+    timestamp_sec = least(14400, greatest(0, coalesce(p_timestamp_sec, 0))),
     timestamp_display = coalesce(nullif(trim(p_timestamp_display), ''), '00:00'),
     title = trim(coalesce(p_title, '')),
-    context_note = coalesce(p_context_note, ''),
+    context_note = trim(coalesce(p_context_note, '')),
     glossary_tag = coalesce(nullif(trim(p_glossary_tag), ''), 'General'),
     hide_tag_from_others = coalesce(p_hide_tag_from_others, false),
     is_active = coalesce(p_is_active, true),
@@ -378,8 +653,8 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 BEGIN
-  IF NOT public.prep_verify_pin(p_pin) THEN
-    RAISE EXCEPTION 'Invalid host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_pin_readonly(p_pin) THEN
+    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
   END IF;
 
   DELETE FROM public.prep_clips WHERE id = p_clip_id;
@@ -387,8 +662,14 @@ BEGIN
 END;
 $$;
 
--- Grant execute strictly on the 6 RPCs to anon and authenticated
+-- Revoke public execution on all functions; grant ONLY the 10 public RPCs to anon/authenticated
+-- (prep_check_pin_readonly remains internal-only).
+REVOKE ALL ON FUNCTION public.prep_check_pin_readonly(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.prep_verify_pin(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.prep_list_episodes(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.prep_get_episode(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.prep_list_clips(uuid, text, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.prep_create_clip(uuid, text, integer, text, text, text, text, boolean, boolean, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.prep_upsert_episode(text, uuid, text, text, text, text, timestamptz, text, text, text, jsonb, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.prep_delete_episode(text, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.prep_set_clip_status(text, uuid, boolean, boolean) FROM PUBLIC;
@@ -396,6 +677,10 @@ REVOKE ALL ON FUNCTION public.prep_update_clip(text, uuid, integer, text, text, 
 REVOKE ALL ON FUNCTION public.prep_delete_clip(text, uuid) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION public.prep_verify_pin(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.prep_list_episodes(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.prep_get_episode(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.prep_list_clips(uuid, text, boolean) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.prep_create_clip(uuid, text, integer, text, text, text, text, boolean, boolean, boolean) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.prep_upsert_episode(text, uuid, text, text, text, text, timestamptz, text, text, text, jsonb, text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.prep_delete_episode(text, uuid) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.prep_set_clip_status(text, uuid, boolean, boolean) TO anon, authenticated;

@@ -331,6 +331,7 @@ export function PrepSubmitView({
                 onChange={(e) => setGuestPromptInput(e.target.value)}
                 placeholder="Enter your name"
                 autoComplete="name"
+                maxLength={60}
                 required
                 style={{ flex: '1 1 200px' }}
               />
@@ -393,7 +394,14 @@ export function PrepSubmitView({
       <VttSearchBox vttRaw={episode.vtt_raw} onSelectCue={handleSelectTranscriptCue} />
 
       {/* Step 3: Clip Card Composer */}
-      {(!isGuestMode || activeSubmitter) && (
+      {episode.status !== 'open' ? (
+        <section className="prep-card" aria-label="Submissions closed">
+          <span className="prep-eyebrow">Step 3 · Submissions Closed</span>
+          <div className="prep-alert prep-alert--info" role="status">
+            Submissions are closed for this episode (status: <strong>{episode.status}</strong>). You can still search the transcript and browse submitted clips below.
+          </div>
+        </section>
+      ) : (!isGuestMode || activeSubmitter) && (
         <section className="prep-card" aria-labelledby={composerHeadingId}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
             <div>
@@ -482,6 +490,7 @@ export function PrepSubmitView({
                 value={contextNote}
                 onChange={(e) => setContextNote(e.target.value)}
                 placeholder="Why it made you laugh, setup context, or callback idea…"
+                maxLength={500}
               />
             </div>
 
@@ -567,7 +576,8 @@ export function PrepSubmitView({
               const isMine =
                 Boolean(activeSubmitter) &&
                 clip.submitter_name.trim().toLowerCase() === activeSubmitter.toLowerCase();
-              const maskTag = clip.hide_tag_from_others && !isMine;
+              const maskTag =
+                clip.hide_tag_from_others && (clip.glossary_tag === 'HIDDEN' || !isMine);
               const active = isClipActive(clip);
 
               return (

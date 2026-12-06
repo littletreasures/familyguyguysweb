@@ -21,6 +21,9 @@ export interface PrepDashboardViewProps {
   episode: PrepEpisode;
   clips: PrepClip[];
   pin: string;
+  revealBlindTags: boolean;
+  revealingTags?: boolean;
+  onToggleRevealBlindTags: () => void;
   onEpisodeUpdated: (episode: PrepEpisode) => void;
   onEpisodeDeleted: () => void;
   onClipUpdated: (clip: PrepClip) => void;
@@ -41,6 +44,9 @@ export function PrepDashboardView({
   episode,
   clips,
   pin,
+  revealBlindTags,
+  revealingTags = false,
+  onToggleRevealBlindTags,
   onEpisodeUpdated,
   onEpisodeDeleted,
   onClipUpdated,
@@ -48,7 +54,6 @@ export function PrepDashboardView({
   onLockPin,
   onNavigate,
 }: PrepDashboardViewProps) {
-  const [revealBlindTags, setRevealBlindTags] = useState(false);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [dismissedOverlaps, setDismissedOverlaps] = useState<Set<string>>(() => new Set());
   const [pendingClipIds, setPendingClipIds] = useState<Set<string>>(() => new Set());
@@ -241,10 +246,17 @@ export function PrepDashboardView({
             type="button"
             className={`prep-btn prep-btn--sm ${revealBlindTags ? 'prep-btn--primary' : 'prep-btn--secondary'}`}
             aria-pressed={revealBlindTags}
-            onClick={() => setRevealBlindTags((prev) => !prev)}
+            disabled={revealingTags}
+            onClick={onToggleRevealBlindTags}
           >
             {revealBlindTags ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
-            <span>{revealBlindTags ? 'Blind Tags: Revealed' : 'Blind Tags: Hidden'}</span>
+            <span>
+              {revealingTags
+                ? 'Updating…'
+                : revealBlindTags
+                  ? 'Blind Tags: Revealed'
+                  : 'Blind Tags: Hidden'}
+            </span>
           </button>
         </div>
 

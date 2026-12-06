@@ -62,6 +62,8 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
   const [episodes, setEpisodes] = useState<PrepEpisode[]>([]);
   const [episode, setEpisode] = useState<PrepEpisode | null>(null);
   const [clips, setClips] = useState<PrepClip[]>([]);
+  const [revealBlindTags, setRevealBlindTags] = useState(false);
+  const [revealingTags, setRevealingTags] = useState(false);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -88,9 +90,9 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
 
     setPinChecking(true);
     verifyHostPin(hostPin)
-      .then((ok) => {
+      .then((result) => {
         if (!active) return;
-        if (ok) {
+        if (result.ok) {
           setPinVerified(true);
         } else {
           setHostPin(null);
@@ -115,12 +117,21 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
     };
   }, [hostPin]);
 
+  useEffect(() => {
+    setRevealBlindTags(false);
+  }, [route.view, route.code]);
+
   const loadData = useCallback(async () => {
+    if (route.view === 'hub' && (!pinVerified || !hostPin)) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setErrorMsg('');
     try {
       if (route.view === 'hub') {
-        const list = await listPrepEpisodes();
+        const list = await listPrepEpisodes(hostPin!);
         setEpisodes(list);
         setEpisode(null);
         setClips([]);
@@ -128,7 +139,7 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
         const ep = await getPrepEpisodeByCode(route.code);
         setEpisode(ep);
         if (ep) {
-          const epClips = await listPrepClips(ep.id);
+          const epClips = await listPrepClips(ep.id, { revealHidden: false });
           setClips(epClips);
         } else {
           setClips([]);
@@ -141,7 +152,7 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
     } finally {
       setLoading(false);
     }
-  }, [route.view, route.code]);
+  }, [route.view, route.code, pinVerified, hostPin]);
 
   useEffect(() => {
     loadData();
@@ -160,10 +171,31 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
   function handleLockPin() {
     setHostPin(null);
     setPinVerified(false);
+    setRevealBlindTags(false);
     try {
       localStorage.removeItem(HOST_PIN_STORAGE_KEY);
     } catch {
       // ignore
+    }
+  }
+
+  async function handleToggleRevealBlindTags() {
+    if (!episode || !hostPin) return;
+    const nextReveal = !revealBlindTags;
+    setRevealingTags(true);
+    try {
+      const updatedClips = await listPrepClips(episode.id, {
+        pin: hostPin,
+        revealHidden: nextReveal,
+      });
+      setClips(updatedClips);
+      setRevealBlindTags(nextReveal);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof PrepApiError ? err.message : 'Unable to update hidden tag visibility.'
+      );
+    } finally {
+      setRevealingTags(false);
     }
   }
 
@@ -263,6 +295,9 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
         episode={episode}
         clips={clips}
         pin={hostPin || ''}
+        revealBlindTags={revealBlindTags}
+        revealingTags={revealingTags}
+        onToggleRevealBlindTags={handleToggleRevealBlindTags}
         onEpisodeUpdated={(updated) => {
           setEpisode(updated);
           if (updated.code.toUpperCase() !== route.code) {

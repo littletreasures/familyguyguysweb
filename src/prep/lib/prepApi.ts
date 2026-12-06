@@ -1,13 +1,26 @@
 import { supabase } from '../../reviews/lib/supabase.ts';
 import type { PlotAct, PrepClip, PrepClipInput, PrepEpisode, PrepEpisodeInput } from './types';
 
-export class PrepApiError extends Error {
-  code: 'NO_SUPABASE' | 'SCHEMA_MISSING' | 'INVALID_PIN' | 'NOT_FOUND' | 'REQUEST_FAILED';
+export type PrepErrorCode =
+  | 'NO_SUPABASE'
+  | 'SCHEMA_MISSING'
+  | 'INVALID_PIN'
+  | 'NOT_FOUND'
+  | 'EPISODE_CLOSED'
+  | 'CLIP_LIMIT'
+  | 'REQUEST_FAILED';
 
-  constructor(
-    message: string,
-    code: 'NO_SUPABASE' | 'SCHEMA_MISSING' | 'INVALID_PIN' | 'NOT_FOUND' | 'REQUEST_FAILED'
-  ) {
+export interface PinVerifyResult {
+  ok: boolean;
+  reason?: 'not_configured' | 'locked' | 'invalid';
+  lockedUntil?: string | null;
+  attemptsRemaining?: number | null;
+}
+
+export class PrepApiError extends Error {
+  code: PrepErrorCode;
+
+  constructor(message: string, code: PrepErrorCode) {
     super(message);
     this.name = 'PrepApiError';
     this.code = code;
@@ -27,14 +40,26 @@ function getClient() {
 function mapSupabaseError(err: { code?: string; message?: string } | null): PrepApiError {
   const rawCode = err?.code || '';
   const msg = err?.message || 'Supabase request failed.';
-  if (rawCode === '42P01' || rawCode === 'PGRST205' || /relation .* does not exist/i.test(msg)) {
+  if (
+    rawCode === '42P01' ||
+    rawCode === 'PGRST205' ||
+    rawCode === 'PGRST202' ||
+    /relation .* does not exist/i.test(msg) ||
+    /could not find the function/i.test(msg)
+  ) {
     return new PrepApiError(
-      'FGG Prep database tables are not created yet. Run src/scripts/create_fgg_prep.sql in Supabase SQL Editor.',
+      'FGG Prep database tables/RPCs are not created yet. Run src/scripts/create_fgg_prep.sql in Supabase SQL Editor.',
       'SCHEMA_MISSING'
     );
   }
-  if (rawCode === '42501' || /invalid host pin/i.test(msg)) {
-    return new PrepApiError('Invalid Host PIN.', 'INVALID_PIN');
+  if (/submissions are closed/i.test(msg)) {
+    return new PrepApiError('Submissions are closed for this episode.', 'EPISODE_CLOSED');
+  }
+  if (rawCode === '54000' || /clip limit reached/i.test(msg)) {
+    return new PrepApiError('Clip limit reached for this episode.', 'CLIP_LIMIT');
+  }
+  if (rawCode === '42501' || /invalid( or locked)? host pin/i.test(msg)) {
+    return new PrepApiError('Invalid or locked Host passphrase/PIN.', 'INVALID_PIN');
   }
   if (rawCode === 'P0002' || /not found/i.test(msg)) {
     return new PrepApiError('Record not found.', 'NOT_FOUND');
@@ -87,16 +112,15 @@ function normalizeClip(row: Record<string, unknown>): PrepClip {
   };
 }
 
-export async function listPrepEpisodes(): Promise<PrepEpisode[]> {
+export async function listPrepEpisodes(pin: string): Promise<PrepEpisode[]> {
   const client = getClient();
-  const { data, error } = await client
-    .from('prep_episodes')
-    .select('*')
-    .order('recording_at', { ascending: false, nullsFirst: false })
-    .order('created_at', { ascending: false });
+  const { data, error } = await client.rpc('prep_list_episodes', {
+    p_pin: pin.trim(),
+  });
 
   if (error) throw mapSupabaseError(error);
-  return (data || []).map((row) => normalizeEpisode(row as Record<string, unknown>));
+  const rows = Array.isArray(data) ? data : [];
+  return rows.map((row) => normalizeEpisode(row as Record<string, unknown>));
 }
 
 export async function getPrepEpisodeByCode(code: string): Promise<PrepEpisode | null> {
@@ -104,55 +128,78 @@ export async function getPrepEpisodeByCode(code: string): Promise<PrepEpisode | 
   const cleanCode = code.trim().toUpperCase();
   if (!cleanCode) return null;
 
-  const { data, error } = await client
-    .from('prep_episodes')
-    .select('*')
-    .ilike('code', cleanCode)
-    .limit(1);
+  const { data, error } = await client.rpc('prep_get_episode', {
+    p_code: cleanCode,
+  });
 
   if (error) throw mapSupabaseError(error);
-  if (!data || data.length === 0) return null;
-  return normalizeEpisode(data[0] as Record<string, unknown>);
+  const rows = Array.isArray(data) ? data : data ? [data] : [];
+  if (rows.length === 0) return null;
+  return normalizeEpisode(rows[0] as Record<string, unknown>);
 }
 
-export async function listPrepClips(episodeId: string): Promise<PrepClip[]> {
+export async function listPrepClips(
+  episodeId: string,
+  options?: { pin?: string | null; revealHidden?: boolean }
+): Promise<PrepClip[]> {
   const client = getClient();
-  const { data, error } = await client
-    .from('prep_clips')
-    .select('*')
-    .eq('episode_id', episodeId)
-    .order('timestamp_sec', { ascending: true })
-    .order('created_at', { ascending: true });
+  const revealHidden = Boolean(options?.revealHidden);
+  const { data, error } = await client.rpc('prep_list_clips', {
+    p_episode_id: episodeId,
+    p_pin: revealHidden ? options?.pin?.trim() || null : null,
+    p_reveal_hidden: revealHidden,
+  });
 
   if (error) throw mapSupabaseError(error);
-  return (data || []).map((row) => normalizeClip(row as Record<string, unknown>));
+  const rows = Array.isArray(data) ? data : [];
+  return rows.map((row) => normalizeClip(row as Record<string, unknown>));
 }
 
 export async function createPrepClip(input: PrepClipInput): Promise<PrepClip> {
   const client = getClient();
-  const payload = {
-    episode_id: input.episode_id,
-    submitter_name: input.submitter_name.trim(),
-    timestamp_sec: Math.max(0, Math.floor(input.timestamp_sec)),
-    timestamp_display: input.timestamp_display.trim(),
-    title: input.title.trim(),
-    context_note: (input.context_note || '').trim(),
-    glossary_tag: input.glossary_tag || 'General',
-    hide_tag_from_others: Boolean(input.hide_tag_from_others),
-    is_active: input.is_backup ? false : input.is_active !== false,
-    is_backup: Boolean(input.is_backup),
-  };
+  const { data, error } = await client.rpc('prep_create_clip', {
+    p_episode_id: input.episode_id,
+    p_submitter_name: input.submitter_name.trim(),
+    p_timestamp_sec: Math.max(0, Math.floor(input.timestamp_sec)),
+    p_timestamp_display: input.timestamp_display.trim(),
+    p_title: input.title.trim(),
+    p_context_note: (input.context_note || '').trim(),
+    p_glossary_tag: input.glossary_tag || 'General',
+    p_hide_tag_from_others: Boolean(input.hide_tag_from_others),
+    p_is_active: input.is_backup ? false : input.is_active !== false,
+    p_is_backup: Boolean(input.is_backup),
+  });
 
-  const { data, error } = await client.from('prep_clips').insert(payload).select('*').single();
   if (error) throw mapSupabaseError(error);
   return normalizeClip(data as Record<string, unknown>);
 }
 
-export async function verifyHostPin(pin: string): Promise<boolean> {
+export async function verifyHostPin(pin: string): Promise<PinVerifyResult> {
   const client = getClient();
   const { data, error } = await client.rpc('prep_verify_pin', { p_pin: pin.trim() });
   if (error) throw mapSupabaseError(error);
-  return Boolean(data);
+
+  if (typeof data === 'boolean') {
+    return data ? { ok: true } : { ok: false, reason: 'invalid' };
+  }
+
+  if (data && typeof data === 'object') {
+    const rec = data as Record<string, unknown>;
+    const ok = Boolean(rec.ok);
+    const reason =
+      rec.reason === 'not_configured' || rec.reason === 'locked' || rec.reason === 'invalid'
+        ? rec.reason
+        : undefined;
+    return {
+      ok,
+      reason,
+      lockedUntil: typeof rec.locked_until === 'string' ? rec.locked_until : null,
+      attemptsRemaining:
+        typeof rec.attempts_remaining === 'number' ? rec.attempts_remaining : null,
+    };
+  }
+
+  return { ok: false, reason: 'invalid' };
 }
 
 export async function upsertPrepEpisode(pin: string, input: PrepEpisodeInput): Promise<PrepEpisode> {

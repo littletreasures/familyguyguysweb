@@ -10,7 +10,7 @@ export interface PinGateProps {
 
 export function PinGate({
   title = 'Host Dashboard Locked',
-  description = 'Enter the shared Family Guy Guys host PIN to manage episodes, toggle cues, and export show notes.',
+  description = 'Enter the shared Family Guy Guys host passphrase/PIN to manage episodes, toggle cues, and export show notes.',
   onUnlock,
 }: PinGateProps) {
   const inputId = useId();
@@ -26,24 +26,43 @@ export function PinGate({
     e.preventDefault();
     const trimmed = pin.trim();
     if (!trimmed) {
-      setErrorMsg('Please enter the shared host PIN.');
+      setErrorMsg('Please enter the shared host passphrase/PIN.');
       return;
     }
 
     setChecking(true);
     setErrorMsg('');
     try {
-      const ok = await verifyHostPin(trimmed);
-      if (ok) {
+      const result = await verifyHostPin(trimmed);
+      if (result.ok) {
         onUnlock(trimmed);
+      } else if (result.reason === 'not_configured') {
+        setErrorMsg(
+          'Host passphrase is not configured yet in Supabase (prep_settings). See create_fgg_prep.sql.'
+        );
+      } else if (result.reason === 'locked') {
+        const until = result.lockedUntil ? new Date(result.lockedUntil) : null;
+        const formatted =
+          until && !Number.isNaN(until.getTime())
+            ? until.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+            : null;
+        setErrorMsg(
+          formatted
+            ? `Too many failed attempts. Locked until ${formatted}.`
+            : 'Too many failed attempts. Temporarily locked for 15 minutes.'
+        );
       } else {
-        setErrorMsg('Incorrect PIN. Check with Jason, Collin, or Tyler.');
+        const remaining =
+          typeof result.attemptsRemaining === 'number'
+            ? ` ${result.attemptsRemaining} ${result.attemptsRemaining === 1 ? 'attempt' : 'attempts'} remaining before temporary lockout.`
+            : '';
+        setErrorMsg(`Incorrect passphrase.${remaining}`);
       }
     } catch (err) {
       if (err instanceof PrepApiError) {
         setErrorMsg(err.message);
       } else {
-        setErrorMsg('Unable to verify PIN right now. Please try again.');
+        setErrorMsg('Unable to verify passphrase right now. Please try again.');
       }
     } finally {
       setChecking(false);
@@ -65,7 +84,7 @@ export function PinGate({
         <form onSubmit={handleSubmit} noValidate>
           <div className="prep-form-group">
             <label htmlFor={inputId} className="prep-label">
-              Shared Host PIN
+              Shared Host Passphrase / PIN
             </label>
             <span id={hintId} className="prep-hint">
               Saved locally in your browser once unlocked.
@@ -75,7 +94,6 @@ export function PinGate({
                 id={inputId}
                 name="host_pin"
                 type={showPin ? 'text' : 'password'}
-                inputMode="numeric"
                 autoComplete="current-password"
                 autoCorrect="off"
                 autoCapitalize="none"
@@ -95,7 +113,7 @@ export function PinGate({
                 className="prep-btn prep-btn--secondary"
                 onClick={() => setShowPin((prev) => !prev)}
                 aria-pressed={showPin}
-                aria-label={showPin ? 'Hide PIN' : 'Show PIN'}
+                aria-label={showPin ? 'Hide passphrase' : 'Show passphrase'}
               >
                 {showPin ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
               </button>
@@ -109,7 +127,7 @@ export function PinGate({
           )}
 
           <button type="submit" className="prep-btn prep-btn--primary" disabled={checking}>
-            {checking ? 'Checking PIN…' : 'Unlock Host Controls'}
+            {checking ? 'Checking Passphrase…' : 'Unlock Host Controls'}
           </button>
         </form>
       </section>
