@@ -177,6 +177,7 @@ function setupMockDOM() {
           el.tagName === 'A' &&
           el.parentNode &&
           (el.parentNode.classList.contains('nav-links') ||
+            el.parentNode.classList.contains('mobile-nav') ||
             el.parentNode.parentNode?.classList.contains('nav-links'))
         ) {
           results.push(el);
@@ -306,5 +307,55 @@ describe('Router 404 Security & DOM Creation', () => {
     const notFoundNodes = main?.children.filter((c) => c.id === 'page-404');
     expect(notFoundNodes?.length).toBe(1);
     expect(notFoundEl?.children.length).toBe(1);
+  });
+});
+
+describe('Router Active Nav Synchronization', () => {
+  beforeEach(() => {
+    setupMockDOM();
+    document.body.innerHTML = `
+      <nav class="nav-links">
+        <a href="/" id="nav-home" class="active">Home</a>
+        <a href="/reviews" id="nav-reviews">Reviews</a>
+      </nav>
+      <div class="mobile-nav" id="mobileNav">
+        <a href="/">Home</a>
+        <a href="/reviews">Reviews</a>
+        <a href="/headers-gaggs">Headers-Gaggs Test</a>
+      </div>
+      <main>
+        <div class="page active" id="page-home"></div>
+        <div class="page" id="page-reviews"></div>
+        <div class="page" id="page-headers-gaggs"></div>
+      </main>
+      <meta name="description" content="Initial description">
+    `;
+  });
+
+  it('keeps #nav-reviews active on prerendered episode review routes', () => {
+    const main = document.querySelector('main');
+    const prerendered = document.createElement('div');
+    prerendered.id = 'page-prerendered-review';
+    prerendered.setAttribute('class', 'page active');
+    main?.appendChild(prerendered);
+
+    window.history.replaceState({}, '', '/reviews/s1e1');
+    initRouter();
+
+    const homeNav = document.getElementById('nav-home');
+    const reviewsNav = document.getElementById('nav-reviews');
+    expect(homeNav?.classList.contains('active')).toBe(false);
+    expect(reviewsNav?.classList.contains('active')).toBe(true);
+  });
+
+  it('activates mobile nav link for /headers-gaggs', () => {
+    window.history.replaceState({}, '', '/headers-gaggs');
+    initRouter();
+
+    const navLinks = document.querySelectorAll('.nav-links a, .mobile-nav a');
+    const mobileHeadersGaggs = navLinks.find((a) => a.getAttribute('href') === '/headers-gaggs');
+    const homeNav = document.getElementById('nav-home');
+    expect(mobileHeadersGaggs?.classList.contains('active')).toBe(true);
+    expect(homeNav?.classList.contains('active')).toBe(false);
   });
 });
