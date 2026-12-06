@@ -28,6 +28,8 @@
     "src/data/**/*.ts",
     "src/glossary/**/*.ts",
     "src/glossary/**/*.tsx",
+    "src/prep/**/*.ts",
+    "src/prep/**/*.tsx",
     "src/worker.ts",
     "vite.config.ts"
   ]

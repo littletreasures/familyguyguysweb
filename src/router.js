@@ -9,6 +9,7 @@ function getPages() {
     prerenderedReview: document.getElementById('page-prerendered-review'),
     glossary: document.getElementById('page-glossary'),
     guest: document.getElementById('page-guest'),
+    prep: document.getElementById('page-prep'),
   };
 }
 
@@ -20,6 +21,7 @@ const ROUTE_TITLES = {
   headersGaggs: 'The Headers-Gaggs Test — Family Guy Guys',
   glossary: 'Glossary — Family Guy Guys',
   guest: 'Be our Guest | Family Guy Guys',
+  prep: 'FGG Prep — Family Guy Guys',
   notFound: '404 Page Not Found — Family Guy Guys',
 };
 
@@ -33,6 +35,7 @@ const ROUTE_DESCRIPTIONS = {
     'The official Family Guy Guys glossary: Structurehead, Gagger, Stewie Gay Watch, Arbitrary Rating Units, and every bit of lore from the podcast.',
   guest:
     'Guest information, recording details, and booking for Family Guy Guys — three men performing the most profane act of all time: doing a podcast about the animated TV show Family Guy.',
+  prep: 'Internal episode prep, transcript search, and cue sheet builder for Family Guy Guys.',
 };
 
 function updateMetadata(activePage, path, isNotFound) {
@@ -110,6 +113,20 @@ function updateMetadata(activePage, path, isNotFound) {
     }
   } else if (glossaryJsonLd) {
     glossaryJsonLd.remove();
+  }
+
+  // Synchronize noindex robots directive for internal /prep routes
+  const existingPrepRobots = document.querySelector('meta[data-prep-robots="1"]');
+  if (activePage === 'prep' && !isNotFound) {
+    if (!existingPrepRobots) {
+      const robots = document.createElement('meta');
+      robots.setAttribute('name', 'robots');
+      robots.setAttribute('content', 'noindex, nofollow');
+      robots.setAttribute('data-prep-robots', '1');
+      document.head.appendChild(robots);
+    }
+  } else if (existingPrepRobots) {
+    existingPrepRobots.remove();
   }
 }
 
@@ -194,6 +211,36 @@ function handleLocation() {
     activePage = 'glossary';
   } else if (path === '/guest') {
     activePage = 'guest';
+  } else if (path === '/prep') {
+    activePage = 'prep';
+    routeParams = { view: 'hub', code: null, isGuest: false };
+  } else if (path.startsWith('/prep/')) {
+    const subpath = path.slice('/prep/'.length);
+    const dashMatch = subpath.match(/^([^/]+)\/dashboard$/i);
+    const singleMatch = subpath.match(/^([^/]+)$/);
+    try {
+      if (dashMatch) {
+        activePage = 'prep';
+        routeParams = {
+          view: 'dashboard',
+          code: decodeURIComponent(dashMatch[1]).toUpperCase(),
+          isGuest: false,
+        };
+      } else if (singleMatch) {
+        const search = new URLSearchParams(window.location.search || '');
+        const guestFlag = search.get('guest');
+        activePage = 'prep';
+        routeParams = {
+          view: 'submit',
+          code: decodeURIComponent(singleMatch[1]).toUpperCase(),
+          isGuest: guestFlag === '1' || guestFlag === 'true',
+        };
+      } else {
+        isNotFound = true;
+      }
+    } catch {
+      isNotFound = true;
+    }
   } else if (path.startsWith('/reviews')) {
     const isEpisodePath =
       /^\/reviews\/[a-zA-Z0-9_-]+$/i.test(path) &&

@@ -395,6 +395,21 @@ export default {
 
     if (
       (request.method === 'GET' || request.method === 'HEAD') &&
+      (url.pathname === '/prep' || url.pathname.startsWith('/prep/'))
+    ) {
+      const cleanPrepPath =
+        url.pathname.length > 1 && url.pathname.endsWith('/')
+          ? url.pathname.slice(0, -1)
+          : url.pathname;
+      const isValidPrepPath =
+        cleanPrepPath === '/prep' ||
+        /^\/prep\/[^/]+$/i.test(cleanPrepPath) ||
+        /^\/prep\/[^/]+\/dashboard$/i.test(cleanPrepPath);
+      return fetchSpaShell(request, env, isValidPrepPath ? 200 : 404, 'noindex, nofollow');
+    }
+
+    if (
+      (request.method === 'GET' || request.method === 'HEAD') &&
       url.pathname.startsWith('/reviews')
     ) {
       return handleReviewsRequest(request, env, url, ctx);

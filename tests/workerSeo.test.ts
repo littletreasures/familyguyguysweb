@@ -298,4 +298,20 @@ describe('Cloudflare Worker SEO & Routing Handler', () => {
     expect(res.status).toBe(404);
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
   });
+
+  it('serves /prep routes with SPA shell and X-Robots-Tag: noindex, nofollow', async () => {
+    const { env } = createMockEnv();
+    for (const path of ['/prep', '/prep/s02e15', '/prep/s02e15?guest=1', '/prep/s02e15/dashboard']) {
+      const res = await worker.fetch(new Request(`https://familyguyguys.com${path}`), env);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+    }
+
+    const badPrep = await worker.fetch(
+      new Request('https://familyguyguys.com/prep/s02e15/extra/path'),
+      env
+    );
+    expect(badPrep.status).toBe(404);
+    expect(badPrep.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+  });
 });

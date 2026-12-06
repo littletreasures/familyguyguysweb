@@ -1,8 +1,10 @@
 User-agent: *
 Allow: /
+Disallow: /prep
 
 User-agent: Googlebot
 Allow: /
+Disallow: /prep
 
 User-agent: Google-InspectionTool
 Allow: /

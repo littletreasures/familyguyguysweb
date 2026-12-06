@@ -161,6 +161,51 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     loadGlossaryApp();
   }
 
+  // Lazy load the React FGG Prep app when visiting /prep/*
+  let prepMountPromise = null;
+  const loadPrepApp = async (params) => {
+    const container = document.getElementById('prep-app');
+    if (!container) return;
+    if (prepMountPromise) return prepMountPromise;
+
+    if (!container.hasChildNodes()) {
+      const loadingCard = document.createElement('div');
+      loadingCard.className = 'route-loading-card';
+      loadingCard.setAttribute('role', 'status');
+      loadingCard.textContent = 'Loading FGG Prep...';
+      container.replaceChildren(loadingCard);
+    }
+
+    prepMountPromise = (async () => {
+      try {
+        const { mountPrep } = await import('./prep/mount.tsx');
+        mountPrep(container, params);
+      } catch (err) {
+        console.error('Failed to load FGG Prep app:', err);
+        const errorCard = document.createElement('div');
+        errorCard.className = 'route-error-card';
+        errorCard.setAttribute('role', 'alert');
+        errorCard.textContent = 'Failed to load FGG Prep. Please refresh and try again.';
+        container.replaceChildren(errorCard);
+      } finally {
+        prepMountPromise = null;
+      }
+    })();
+
+    return prepMountPromise;
+  };
+
+  window.addEventListener('routechange', (e) => {
+    const { page, params } = e.detail;
+    if (page === 'prep') {
+      loadPrepApp(params);
+    }
+  });
+
+  if (initialPath === '/prep' || initialPath.startsWith('/prep/')) {
+    loadPrepApp(null);
+  }
+
   // Track guest page view on route change
   window.addEventListener('routechange', (e) => {
     const { page } = e.detail;
@@ -345,7 +390,9 @@ export function sanitizeURL(rawUrl) {
       str.startsWith('/guest/') ||
       str === '/headers-gaggs' ||
       str.startsWith('/headers-gaggs/') ||
-      str.startsWith('/headers-gaggs?')
+      str.startsWith('/headers-gaggs?') ||
+      str === '/prep' ||
+      str.startsWith('/prep/')
     ) {
       return str;
     }

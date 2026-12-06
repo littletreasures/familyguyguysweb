@@ -18,6 +18,9 @@ describe('Security Utilities: sanitizeURL', () => {
     expect(sanitizeURL('/guest')).toBe('/guest');
     expect(sanitizeURL('/headers-gaggs')).toBe('/headers-gaggs');
     expect(sanitizeURL('/headers-gaggs?result=GGHH')).toBe('/headers-gaggs?result=GGHH');
+    expect(sanitizeURL('/prep')).toBe('/prep');
+    expect(sanitizeURL('/prep/s02e15?guest=1')).toBe('/prep/s02e15?guest=1');
+    expect(sanitizeURL('/prep/s02e15/dashboard')).toBe('/prep/s02e15/dashboard');
   });
 
   it('rejects malicious javascript: and data: schemes', () => {
