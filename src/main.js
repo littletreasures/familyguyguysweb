@@ -299,6 +299,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
 // Dynamic Episode Loader from Supabase
 import { supabase } from './reviews/lib/supabase.ts';
+import { buildEpisodeCanonicalPath } from './build/episode-slug.js';
 
 // Context-aware HTML Escaping Helper for text nodes / attributes
 export function escapeHTML(str) {
@@ -411,7 +412,7 @@ export function getYouTubeThumbnailUrls(youtubeUrl) {
 // DOM API-based safe episode card element builder
 function createEpisodeElement(ep, isFeatured = false) {
   const safeYtUrl = sanitizeURL(ep.youtube_url);
-  const safeReviewUrl = sanitizeURL(`/reviews/${encodeURIComponent(ep.id)}`);
+  const safeReviewUrl = sanitizeURL(buildEpisodeCanonicalPath(ep));
 
   const hasYoutube = !!safeYtUrl;
   const hasReviews = !!(ep.reviews && ep.reviews.length > 0);

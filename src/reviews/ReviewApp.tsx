@@ -3,6 +3,7 @@ import { supabase } from './lib/supabase';
 import { navigateTo } from '../router.js';
 import { deriveRssEmbed } from '../build/rss-embed.js';
 import { formatSeconds } from '../build/format-time.js';
+import { buildEpisodeCanonicalPath } from '../build/episode-slug.js';
 import { Star } from 'lucide-react';
 import { VisitorReviewsSection } from './VisitorReviewsSection';
 import {
@@ -452,7 +453,12 @@ function App() {
 
   function navigate(nextRoute: Route) {
     if (nextRoute.page === 'episode') {
-      window.location.href = routeToPath(nextRoute);
+      const matched = dataset?.episodes.find(
+        (ep) => ep.id.toLowerCase() === nextRoute.id.toLowerCase()
+      );
+      window.location.href = matched
+        ? buildEpisodeCanonicalPath(matched)
+        : routeToPath(nextRoute);
       return;
     }
     navigateTo(routeToPath(nextRoute));

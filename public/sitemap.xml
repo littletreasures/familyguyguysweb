@@ -2,38 +2,146 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://familyguyguys.com/</loc>
-  </url>
-  <url>
-    <loc>https://familyguyguys.com/episodes</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
   </url>
   <url>
     <loc>https://familyguyguys.com/reviews</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://familyguyguys.com/headers-gaggs</loc>
+    <loc>https://familyguyguys.com/episodes</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
     <loc>https://familyguyguys.com/glossary</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/headers-gaggs</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://familyguyguys.com/contact</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://familyguyguys.com/reviews/s1e1</loc>
+    <loc>https://familyguyguys.com/reviews/s1e1-death-has-a-shadow</loc>
+    <lastmod>2026-08-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://familyguyguys.com/reviews/s1e2</loc>
+    <loc>https://familyguyguys.com/reviews/s1e2-i-never-met-the-dead-man</loc>
+    <lastmod>2026-08-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://familyguyguys.com/reviews/s1e3</loc>
+    <loc>https://familyguyguys.com/reviews/s1e3-chitty-chitty-death-bang</loc>
+    <lastmod>2026-08-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://familyguyguys.com/reviews/s1e4</loc>
+    <loc>https://familyguyguys.com/reviews/s1e4-mind-over-murder</loc>
+    <lastmod>2026-08-12</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://familyguyguys.com/reviews/s1e5</loc>
+    <loc>https://familyguyguys.com/reviews/s1e5-a-hero-sits-next-door</loc>
+    <lastmod>2026-08-19</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://familyguyguys.com/reviews/s1e6</loc>
+    <loc>https://familyguyguys.com/reviews/s1e6-the-son-also-draws</loc>
+    <lastmod>2026-08-26</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s1e7-brian-portrait-of-a-dog</loc>
+    <lastmod>2026-09-02</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e01-peter-peter-caviar-eater</loc>
+    <lastmod>2026-09-10</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e02-holy-crap</loc>
+    <lastmod>2026-09-16</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e03-da-boom</loc>
+    <lastmod>2026-09-23</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e04-brian-in-love</loc>
+    <lastmod>2026-09-30</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e05-love-thy-trophy</loc>
+    <lastmod>2026-10-07</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e06-death-is-a-bitch</loc>
+    <lastmod>2026-10-14</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e07-the-king-is-dead</loc>
+    <lastmod>2026-10-21</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e08-i-am-peter-hear-me-roar</loc>
+    <lastmod>2026-10-28</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e09-if-im-dyin-im-lyin</loc>
+    <lastmod>2026-11-04</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e10-running-mates</loc>
+    <lastmod>2026-11-11</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e11-a-picture-is-worth-1000-bucks</loc>
+    <lastmod>2026-11-20</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://familyguyguys.com/reviews/s02e12-fifteen-minutes-of-shame</loc>
+    <lastmod>2026-11-26</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>

@@ -72,7 +72,10 @@ export async function runGlossaryPrerender({ templatePath, outDir } = {}) {
     const entries = fs.readdirSync(reviewsDir, { withFileTypes: true });
     const slugs = entries
       .filter((d) => d.isDirectory() && fs.existsSync(path.join(reviewsDir, d.name, 'index.html')))
-      .map((d) => d.name.toLowerCase());
+      .map((d) => {
+        const match = d.name.match(/^(s\d+e\d+)/i);
+        return (match ? match[1] : d.name).toLowerCase();
+      });
     if (slugs.length > 0) {
       publishedEpisodes = new Set(slugs);
     }

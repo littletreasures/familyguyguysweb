@@ -1,9 +1,14 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "familyguyguysweb",
+  "main": "src/worker.ts",
   "compatibility_date": "2026-07-10",
+  "keep_vars": true,
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
   },
   "build": {
     "command": "PRERENDER_DATA_MODE=production npm run build:cf"
@@ -17,7 +22,14 @@
   },
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/sitemap.xml",
+      "/reviews",
+      "/reviews/*"
+    ]
   },
   "compatibility_flags": [
     "nodejs_compat"

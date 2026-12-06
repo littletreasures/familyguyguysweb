@@ -25,6 +25,14 @@ export default defineConfig({
             cleanPath !== "/reviews" &&
             cleanPath !== "/reviews/";
 
+          if (cleanPath === "/reviews" || cleanPath === "/reviews/") {
+            const indexPath = path.resolve(__dirname, "dist/reviews/index.html");
+            if (fs.existsSync(indexPath)) {
+              res.setHeader("Content-Type", "text/html; charset=utf-8");
+              return res.end(fs.readFileSync(indexPath, "utf-8"));
+            }
+          }
+
           if (isEpisodePath) {
             const epId = cleanPath.replace(/^\/reviews\//, "").replace(/\/$/, "");
             const filePath = path.resolve(__dirname, `dist/reviews/${epId}/index.html`);

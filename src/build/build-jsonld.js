@@ -3,13 +3,15 @@
  * Implements nested AudioObject.transcript on associatedMedia.
  */
 import { resolveEpisodeImage } from './build-page-metadata.js';
+import { buildEpisodeCanonicalUrl, formatEpisodeCodeDisplay } from './episode-slug.js';
 
 export function buildEpisodeJsonLd(episode, transcript = null) {
   const epId = episode.id;
   const epTitle = episode.title || 'Untitled Episode';
   const season = episode.season ?? 1;
   const episodeNumber = episode.episode_number ?? episode.episodeNumber ?? 1;
-  const canonicalUrl = `https://familyguyguys.com/reviews/${epId}`;
+  const code = formatEpisodeCodeDisplay(season, episodeNumber);
+  const canonicalUrl = buildEpisodeCanonicalUrl({ id: epId, title: epTitle });
   const { imageUrl } = resolveEpisodeImage(episode);
 
   const podcastAudioUrl = episode.podcast_url || episode.podcastUrl;
@@ -24,11 +26,11 @@ export function buildEpisodeJsonLd(episode, transcript = null) {
 
   const podcastEpisode = {
     '@type': 'PodcastEpisode',
-    name: `S${season}E${episodeNumber}: ${epTitle}`,
+    name: `${epTitle} (Family Guy ${code})`,
     description:
       transcript?.seo_description ||
       episode.summary ||
-      `Family Guy Guys review and discussion of ${epTitle}`,
+      `Family Guy Guys podcast review and discussion of Family Guy ${code}: ${epTitle}`,
     url: canonicalUrl,
     episodeNumber,
     image: imageUrl,
@@ -39,8 +41,13 @@ export function buildEpisodeJsonLd(episode, transcript = null) {
     },
     partOfSeries: {
       '@type': 'PodcastSeries',
-      name: 'Family Guy Guys',
+      name: 'Family Guy Guys Podcast',
       url: 'https://familyguyguys.com',
+      sameAs: [
+        'https://open.spotify.com/show/033Z7yYNKcNhJok71mZjUc',
+        'https://podcasts.apple.com/podcast/id6796769827',
+        'https://www.youtube.com/@FamilyGuyGuysPod',
+      ],
     },
   };
 

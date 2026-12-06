@@ -22,6 +22,7 @@ import { assemblePrerenderedHtml } from '../src/build/html-shell.js';
 import { RenderEpisodeReviewPage } from '../src/build/render-transcript-component.js';
 import { validateAudioUrlShape, smokeCheckAudioEndpoint } from '../src/build/validate-audio.js';
 import { deriveRssEmbed } from '../src/build/rss-embed.js';
+import { buildEpisodeSlug } from '../src/build/episode-slug.js';
 import { runPrerender, SYNTHETIC_FIXTURE_MARKERS } from '../src/scripts/prerender-reviews.js';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -687,9 +688,10 @@ describe('Phase 2 Prerendering Modules & Safety Gates', () => {
       expect(isFallback).toBe(false);
 
       const metadata = buildEpisodePageMetadata(episode);
+      expect(metadata.title).toBe('Death Has a Shadow (Family Guy S01E01) | Family Guy Guys Podcast');
       expect(metadata.og.image).toBe('https://cdn.example.com/ep001.webp');
       expect(metadata.twitter.card).toBe('summary_large_image');
-      expect(metadata.canonicalUrl).toBe('https://familyguyguys.com/reviews/s1e1');
+      expect(metadata.canonicalUrl).toBe('https://familyguyguys.com/reviews/s1e1-death-has-a-shadow');
     });
 
     it('emits nested associatedMedia with AudioObject.contentUrl', () => {
@@ -707,7 +709,11 @@ describe('Phase 2 Prerendering Modules & Safety Gates', () => {
 
       const episodeNode = jsonLd['@graph'][0];
       expect(episodeNode['@type']).toBe('PodcastEpisode');
-      expect(episodeNode.name).toBe('S1E6: The Son Also Draws');
+      expect(episodeNode.name).toBe('The Son Also Draws (Family Guy S01E06)');
+      expect(episodeNode.url).toBe('https://familyguyguys.com/reviews/s1e6-the-son-also-draws');
+      expect(episodeNode.partOfSeries.sameAs).toContain(
+        'https://open.spotify.com/show/033Z7yYNKcNhJok71mZjUc'
+      );
       expect(episodeNode.associatedMedia).toBeDefined();
       expect(episodeNode.associatedMedia.contentUrl).toBe(
         'https://media.rss.com/family-guy-guys/2026_05_09_s1e6.mp3'
@@ -778,7 +784,7 @@ describe('Phase 2 Prerendering Modules & Safety Gates', () => {
       const distDir = path.resolve(__dirname, '../dist');
       fs.rmSync(path.resolve(distDir, 'reviews'), { recursive: true, force: true });
       fs.mkdirSync(distDir, { recursive: true });
-      const mockBaseHtml = `<!DOCTYPE html><html lang="en"><head><title>Base</title></head><body><main><div id="page-home" class="page active"></div><div id="page-reviews" class="page"></div></main></body></html>`;
+      const mockBaseHtml = `<!DOCTYPE html><html lang="en"><head><title>Base</title></head><body><main><div id="page-home" class="page active"></div><div id="page-reviews" class="page"><div id="review-app"></div></div></main></body></html>`;
       fs.writeFileSync(path.resolve(distDir, 'index.html'), mockBaseHtml, 'utf8');
 
       const result = await runPrerender({ mode: 'fixture' });
@@ -786,13 +792,15 @@ describe('Phase 2 Prerendering Modules & Safety Gates', () => {
       expect(result.withTranscriptCount).toBe(0);
 
       // Verify every canonical episode static file exists
-      const episodes = ['s1e1', 's1e2', 's1e3', 's1e4', 's1e5', 's1e6'];
-      for (const epId of episodes) {
-        const filePath = path.resolve(distDir, `reviews/${epId}/index.html`);
+      const { episodes: fixtureEpisodes } = await loadEpisodeData({ mode: 'fixture' });
+      for (const ep of fixtureEpisodes) {
+        const epId = ep.id;
+        const canonicalSlug = buildEpisodeSlug(ep);
+        const filePath = path.resolve(distDir, `reviews/${canonicalSlug}/index.html`);
         expect(fs.existsSync(filePath)).toBe(true);
 
         const html = fs.readFileSync(filePath, 'utf8');
-        expect(html).toContain(`https://familyguyguys.com/reviews/${epId}`);
+        expect(html).toContain(`https://familyguyguys.com/reviews/${canonicalSlug}`);
         expect(html).toContain('id="page-prerendered-review"');
         expect(html).toContain('<!-- __FGG_FIXTURE__ -->');
         expect(html).toContain('Host Ratings for This Episode');
@@ -820,8 +828,25 @@ describe('Phase 2 Prerendering Modules & Safety Gates', () => {
         expect(html).toContain('Visitor reviews require JavaScript to load and submit');
       }
 
+      // Verify static /reviews index and sitemap.xml
+      const reviewsIndexPath = path.resolve(distDir, 'reviews/index.html');
+      expect(fs.existsSync(reviewsIndexPath)).toBe(true);
+      const reviewsIndexHtml = fs.readFileSync(reviewsIndexPath, 'utf8');
+      expect(reviewsIndexHtml).toContain('<link rel="canonical" href="https://familyguyguys.com/reviews">');
+      for (const ep of fixtureEpisodes) {
+        expect(reviewsIndexHtml).toContain(`href="/reviews/${buildEpisodeSlug(ep)}"`);
+      }
+
+      const sitemapPath = path.resolve(distDir, 'sitemap.xml');
+      expect(fs.existsSync(sitemapPath)).toBe(true);
+      const sitemapXml = fs.readFileSync(sitemapPath, 'utf8');
+      for (const ep of fixtureEpisodes) {
+        expect(sitemapXml).toContain(`<loc>https://familyguyguys.com/reviews/${buildEpisodeSlug(ep)}</loc>`);
+      }
+
       // Verify s1e1 specific synthetic host review content
-      const s1e1Html = fs.readFileSync(path.resolve(distDir, 'reviews/s1e1/index.html'), 'utf8');
+      const s1e1Slug = buildEpisodeSlug(fixtureEpisodes.find((e) => e.id === 's1e1'));
+      const s1e1Html = fs.readFileSync(path.resolve(distDir, `reviews/${s1e1Slug}/index.html`), 'utf8');
       expect(s1e1Html).toContain('__FGG_FIXTURE__ Episode S1E1');
       expect(s1e1Html).toContain(
         '__FGG_FIXTURE__ Synthetic review text for Jason host review card.'
@@ -834,16 +859,19 @@ describe('Phase 2 Prerendering Modules & Safety Gates', () => {
 
     it('verifies zero fixture visitor reviews or synthetic user review content leak into static HTML or JSON-LD', async () => {
       const distDir = path.resolve(__dirname, '../dist');
-      if (!fs.existsSync(path.resolve(distDir, 'reviews/s1e1/index.html'))) {
+      const { episodes: fixtureEpisodes } = await loadEpisodeData({ mode: 'fixture' });
+      const firstSlug = buildEpisodeSlug(fixtureEpisodes[0]);
+      if (!fs.existsSync(path.resolve(distDir, `reviews/${firstSlug}/index.html`))) {
         fs.mkdirSync(distDir, { recursive: true });
-        const mockBaseHtml = `<!DOCTYPE html><html lang="en"><head><title>Base</title></head><body><main><div id="page-home" class="page active"></div><div id="page-reviews" class="page"></div></main></body></html>`;
+        const mockBaseHtml = `<!DOCTYPE html><html lang="en"><head><title>Base</title></head><body><main><div id="page-home" class="page active"></div><div id="page-reviews" class="page"><div id="review-app"></div></div></main></body></html>`;
         fs.writeFileSync(path.resolve(distDir, 'index.html'), mockBaseHtml, 'utf8');
         await runPrerender({ mode: 'fixture' });
       }
 
-      const episodes = ['s1e1', 's1e2', 's1e3', 's1e4', 's1e5', 's1e6'];
-      for (const epId of episodes) {
-        const filePath = path.resolve(distDir, `reviews/${epId}/index.html`);
+      for (const ep of fixtureEpisodes) {
+        const epId = ep.id;
+        const canonicalSlug = buildEpisodeSlug(ep);
+        const filePath = path.resolve(distDir, `reviews/${canonicalSlug}/index.html`);
         const html = fs.readFileSync(filePath, 'utf8');
 
         // Extract JSON-LD from HTML
@@ -912,6 +940,8 @@ describe('Phase 2 Prerendering Modules & Safety Gates', () => {
       expect(isEpisodeReviewRoute('/reviews/s1e3')).toBe(true);
       expect(isEpisodeReviewRoute('/reviews/s1e6')).toBe(true);
       expect(isEpisodeReviewRoute('/reviews/s1e4/')).toBe(true);
+      expect(isEpisodeReviewRoute('/reviews/s02e12-fifteen-minutes-of-shame')).toBe(true);
+      expect(isEpisodeReviewRoute('/reviews/s02e12-fifteen-minutes-of-shame/')).toBe(true);
 
       // SPA index/aggregate routes MUST remain intercepted by SPA
       expect(isEpisodeReviewRoute('/reviews')).toBe(false);

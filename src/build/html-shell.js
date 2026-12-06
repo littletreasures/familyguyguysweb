@@ -71,14 +71,15 @@ export function assemblePrerenderedHtml({
   const jsonLdString = JSON.stringify(jsonLd, null, 2).replace(/</g, '\\u003c');
   headInjects.push(`<script type="application/ld+json">\n${jsonLdString}\n</script>`);
 
-  // Remove pre-existing standard meta descriptions / og tags from base template to avoid duplicate tags
+  // Remove pre-existing standard meta descriptions / og tags / JSON-LD from base template to avoid duplicate tags
   html = html
     .replace(/<meta name="description"[^>]*>/gi, '')
     .replace(/<meta property="og:[^"]*"[^>]*>/gi, '')
     .replace(/<meta property="twitter:[^"]*"[^>]*>/gi, '')
     .replace(/<link rel="canonical"[^>]*>/gi, '')
     .replace(/<link rel="(icon|apple-touch-icon)"[^>]*>/gi, '')
-    .replace(/<meta name="theme-color"[^>]*>/gi, '');
+    .replace(/<meta name="theme-color"[^>]*>/gi, '')
+    .replace(/<script type="application\/ld\+json"[^>]*>[\s\S]*?<\/script>/gi, '');
 
   // Inject our customized tags right before </head>
   html = html.replace('</head>', `  ${headInjects.join('\n  ')}\n</head>`);

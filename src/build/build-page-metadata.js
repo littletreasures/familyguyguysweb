@@ -6,6 +6,8 @@
  * 3. Fallback: /og/podcast-art-512.png (with twitter:card="summary")
  */
 
+import { buildEpisodeCanonicalUrl, formatEpisodeCodeDisplay } from './episode-slug.js';
+
 export function resolveEpisodeImage(episode) {
   const explicitUrl = episode.thumbnail_url || episode.thumbnailUrl;
   if (explicitUrl && typeof explicitUrl === 'string' && explicitUrl.trim() !== '') {
@@ -45,19 +47,20 @@ export function buildEpisodePageMetadata(episode, transcript = null) {
   const epTitle = episode.title || 'Untitled Episode';
   const season = episode.season ?? 1;
   const episodeNumber = episode.episode_number ?? episode.episodeNumber ?? 1;
+  const code = formatEpisodeCodeDisplay(season, episodeNumber);
   const hasTranscript = Boolean(
     transcript && transcript.sections && transcript.sections.length > 0
   );
 
-  const title = `S${season}E${episodeNumber}: ${epTitle} — Family Guy Guys Review & Transcript`;
+  const title = `${epTitle} (Family Guy ${code}) | Family Guy Guys Podcast`;
 
   let description = '';
   if (transcript && transcript.seo_description) {
     description = transcript.seo_description;
   } else if (episode.summary) {
-    description = `Review and full podcast analysis of Family Guy S${season}E${episodeNumber} '${epTitle}'. ${episode.summary}`;
+    description = `Family Guy Guys podcast review and breakdown of Family Guy ${code} '${epTitle}'. ${episode.summary}`;
   } else {
-    description = `Review and full spoken breakdown of Family Guy S${season}E${episodeNumber} '${epTitle}' with Jason, Collin, and Tyler on Family Guy Guys.`;
+    description = `Family Guy Guys podcast review and full spoken breakdown of Family Guy ${code} '${epTitle}' with Jason, Collin, and Tyler.`;
   }
 
   // Ensure description length is suitable for SEO meta (<= 160 chars recommended, capped at 250)
@@ -65,7 +68,7 @@ export function buildEpisodePageMetadata(episode, transcript = null) {
     description = description.slice(0, 247).trim() + '...';
   }
 
-  const canonicalUrl = `https://familyguyguys.com/reviews/${epId}`;
+  const canonicalUrl = buildEpisodeCanonicalUrl({ id: epId, title: epTitle });
   const { imageUrl, isFallback } = resolveEpisodeImage(episode);
   const twitterCard = isFallback ? 'summary' : 'summary_large_image';
 
