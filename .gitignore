@@ -25,6 +25,7 @@ originalfamilyguyguys-site/
 family-guy-guys.html
 .agents/
 .wrangler/
+.impeccable/
 thumbnail-import-results.json
 
 # Private transcript sources, state, and drafts (Never commit raw audio transcripts, state, or working drafts)
