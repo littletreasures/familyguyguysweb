@@ -5,6 +5,7 @@ export const GLOSSARY_TAGS = [
   'Structurehead Cap',
   'Oof of the Ep',
   'Stewie Gay Watch',
+  'Lore',
   'Continuity Error',
   'Mentat Moment',
   'Chubtext',
@@ -105,6 +106,31 @@ export interface OverlapInfo {
   otherTimestampSec: number;
   diffSec: number;
   isBothActive: boolean;
+}
+
+export interface ParsedObsidianCue {
+  submitter_name: string;
+  timestamp_sec: number;
+  timestamp_display: string;
+  title: string;
+  context_note: string;
+  glossary_tag: GlossaryTag;
+  hide_tag_from_others: boolean;
+  is_active: boolean;
+  is_backup: boolean;
+}
+
+export interface SameHostDuplicateInfo {
+  otherClipId: string;
+  otherTitle: string;
+  otherTimestampSec: number;
+  otherIsActive: boolean;
+  diffSec: number;
+}
+
+export interface SubmitWarningResult {
+  sameHostDuplicates: PrepClip[];
+  activeConflictsForBackup: PrepClip[];
 }
 
 export interface ActBucket {

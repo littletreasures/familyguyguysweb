@@ -8,10 +8,17 @@ import {
 } from '../src/prep/lib/vtt';
 import {
   parsePlotActsInput,
+  parsePlotActsWithCues,
+  parseObsidianCueLine,
   formatPlotActsAsMarkdown,
   slotClipsIntoActs,
 } from '../src/prep/lib/acts';
-import { computeClipOverlaps, computeHostCounts } from '../src/prep/lib/overlaps';
+import {
+  computeClipOverlaps,
+  computeHostCounts,
+  computeSameHostDuplicates,
+  findSubmitWarnings,
+} from '../src/prep/lib/overlaps';
 import { buildCuePlayerBlock, buildObsidianNote, formatCueLine } from '../src/prep/lib/exports';
 import type { PlotAct, PrepClip, PrepEpisode } from '../src/prep/lib/types';
 
@@ -254,5 +261,221 @@ describe('Obsidian & Cue Player v3.0 Exports', () => {
     expect(revealedNote).toContain('## Act 1 (00:00–04:30)');
     expect(revealedNote).toContain('Stewie starts daycare.');
     expect(revealedNote).toContain('- [ ] 01:05 [COLLIN | Dud/Stud/Pud] **Secret pick**');
+  });
+});
+
+describe('Inbound Obsidian Cue Parsing & Duplicate/Conflict Detection', () => {
+  it('parses the full S02E15 Obsidian note, extracts all 13 cues, and strips cues from cleanActs', () => {
+    const s02e15Note = `---
+code: S02E15
+title: "Dammit Janet!"
+air_date: "2000-06-13"
+writers: "Mike Barker & Matt Weitzman"
+status: open
+tags:
+  - fgg-prep
+---
+
+# S02E15 — Dammit Janet!
+
+**Air Date:** 2000-06-13 · **Writers:** Mike Barker & Matt Weitzman
+
+> Total Active: 0 | Jason: 0
+
+## Act 1: Daycare & Empty Nest (00:48–06:30)
+
+> So right off the jump we get our B-story—or really our co-A-story—with our good friend Stewie.
+- [ ] 03:18 [JASON | D/S/P?] **Abner & Gladys Kravitz cutaway** — *Bewitched* spoof; Abner snaps about working up the courage to rent a porno
+- [x] 04:46 [JASON | BACKUP] **Giant puppet house** — Peter left home alone ("Bring me a tool shed")
+- [x] 05:03 [JASON | BACKUP / LORE] **Evil Monkey debut** — First-ever appearance in Chris's closet + Peter burns the curtains (05:27)
+- [x] 06:18 [JASON | BACKUP / OOF] **Duck, Duck, Goose** — Stewie blames Janet crying on why nobody respects the WNBA
+
+## Act 2: The Airline Scheme & Stewie's Crush (06:32–11:02)
+
+> Quagmire lets Peter know flight attendants' husbands fly for free.
+- [x] 07:22 [JASON | BACKUP / STRUCT] **Brian busts Stewie** — "Her eyes are green!" + Rupert living the clean life without Valium
+- [ ] 09:26 [JASON | D/S/P?] **Peter on the plane** — *Deep Impact* / "Morgan Fairchild in Deep Something"
+
+_No clips slotted in this act._
+
+## Act 3: Burnt-Out Lois & Sinatra Stewie (11:07–15:15)
+
+> Lois comes home miserable and wants to quit.
+- [x] 11:55 [JASON | BACKUP / OOF] **Kurt Cobain cutaway** — Clean-cut 7th album Kurt ("remember my wife, Courtney Love?" / "Who?")
+- [x] 12:41 [JASON | BACKUP / GAY WATCH] **"You Make Me Feel So Young"** — Full Sinatra musical number for Janet
+- [ ] 14:14 [JASON | BACKUP / D/S/P?] Peter's one man show
+- [ ] 14:48 [JASON | GOLD?] **Peter flies to Kentucky for KFC** — Expecting Colonel Sanders on shift ("I say you he dead")
+
+## Act 4: Hijacked to Cuba & Daycare Heartbreak (15:16–19:20)
+
+> Lois confronts Peter in the airplane bathroom.
+- [ ] 17:04 [JASON | D/S/P?] ***The Communists* sitcom cutaway** — Rapid-fire Stalin / Marx / Khrushchev puns
+- [x] 18:47 [JASON | BACKUP / OOF] **Melinda jealousy play** — Bombs completely; Stewie tells her to get Doc Martens and plaid flannel
+
+_No clips slotted in this act._
+
+## Act 5: The Literal Black Market & Cookie Betrayal (19:23–21:51)
+
+> Peter finds a literal Black Market.
+- [ ] 20:52 [JASON | STRUCT] **"Cookie?" betrayal** — "The bakery just closed... Don't let us see you cry, old man"
+
+_No clips slotted in this act._
+`;
+
+    const parsed = parsePlotActsWithCues(s02e15Note);
+    expect(parsed.error).toBeNull();
+    expect(parsed.acts).toHaveLength(5);
+    expect(parsed.cleanActs).toHaveLength(5);
+    expect(parsed.extractedCues).toHaveLength(13);
+
+    // Act 1 cues
+    expect(parsed.extractedCues[0]).toMatchObject({
+      submitter_name: 'Jason',
+      timestamp_sec: 198,
+      timestamp_display: '03:18',
+      glossary_tag: 'Dud/Stud/Pud',
+      title: 'Abner & Gladys Kravitz cutaway',
+      is_active: true,
+      is_backup: false,
+    });
+    expect(parsed.extractedCues[1]).toMatchObject({
+      timestamp_sec: 286,
+      glossary_tag: 'General',
+      title: 'Giant puppet house',
+      is_active: false,
+      is_backup: true,
+    });
+    expect(parsed.extractedCues[2]).toMatchObject({
+      timestamp_sec: 303,
+      glossary_tag: 'Lore',
+      title: 'Evil Monkey debut',
+      is_active: false,
+      is_backup: true,
+    });
+    expect(parsed.extractedCues[3]).toMatchObject({
+      timestamp_sec: 378,
+      glossary_tag: 'Oof of the Ep',
+      is_active: false,
+      is_backup: true,
+    });
+
+    // Act 2 & 3 cues including unbolded title and checkbox-polarity override on 14:14
+    expect(parsed.extractedCues[4]).toMatchObject({
+      timestamp_sec: 442,
+      glossary_tag: 'Structurehead Cap',
+      is_backup: true,
+    });
+    expect(parsed.extractedCues[7]).toMatchObject({
+      timestamp_sec: 761,
+      glossary_tag: 'Stewie Gay Watch',
+      title: '"You Make Me Feel So Young"',
+      is_backup: true,
+    });
+    expect(parsed.extractedCues[8]).toMatchObject({
+      timestamp_sec: 854,
+      glossary_tag: 'Dud/Stud/Pud',
+      title: "Peter's one man show",
+      context_note: '',
+      is_active: true,
+      is_backup: false,
+    });
+    expect(parsed.extractedCues[9]).toMatchObject({
+      timestamp_sec: 888,
+      glossary_tag: "Gagger's Gold",
+      is_active: true,
+    });
+
+    // Act 4 italic-inside-bold title & Act 5 STRUCT
+    expect(parsed.extractedCues[10]).toMatchObject({
+      timestamp_sec: 1024,
+      glossary_tag: 'Dud/Stud/Pud',
+      title: '*The Communists* sitcom cutaway',
+      context_note: 'Rapid-fire Stalin / Marx / Khrushchev puns',
+      is_active: true,
+    });
+    expect(parsed.extractedCues[12]).toMatchObject({
+      timestamp_sec: 1252,
+      glossary_tag: 'Structurehead Cap',
+      title: '"Cookie?" betrayal',
+      is_active: true,
+    });
+
+    // cleanActs keeps only the plot summary recaps and strips cues + placeholder lines
+    expect(parsed.cleanActs[0].summary_md).toBe(
+      "> So right off the jump we get our B-story—or really our co-A-story—with our good friend Stewie."
+    );
+    expect(parsed.cleanActs[1].summary_md).toBe(
+      "> Quagmire lets Peter know flight attendants' husbands fly for free."
+    );
+    expect(parsed.cleanActs[4].summary_md).toBe('> Peter finds a literal Black Market.');
+    for (const act of parsed.cleanActs) {
+      expect(act.summary_md).not.toContain('- [');
+      expect(act.summary_md).not.toContain('_No clips slotted in this act._');
+    }
+  });
+
+  it('leaves non-timestamp checklist lines in summary_md and preserves unrecognized tags in context_note', () => {
+    const md = `## Act 1 (00:00-05:00)
+- [ ] Mention sponsor read before recap
+- [ ] 01:15 [JASON | WEIRD TAG] **Funny bit** — Setup context`;
+
+    const parsed = parsePlotActsWithCues(md);
+    expect(parsed.extractedCues).toHaveLength(1);
+    expect(parsed.extractedCues[0]).toMatchObject({
+      glossary_tag: 'General',
+      context_note: '[WEIRD TAG] Setup context',
+    });
+    expect(parsed.cleanActs[0].summary_md).toBe('- [ ] Mention sponsor read before recap');
+
+    expect(parseObsidianCueLine('- [ ] Mention sponsor read before recap')).toBeNull();
+  });
+
+  it('flags same-host duplicates within ±10s including backups', () => {
+    const clips = [
+      makeClip({ id: 'j1', submitter_name: 'Jason', timestamp_sec: 303, is_active: false, is_backup: true, title: 'Evil Monkey debut' }),
+      makeClip({ id: 'j2', submitter_name: 'Jason', timestamp_sec: 303, is_active: false, is_backup: true, title: 'Monkey in closet' }),
+      makeClip({ id: 'j3', submitter_name: 'Jason', timestamp_sec: 330, is_active: true, is_backup: false, title: 'Later clip' }),
+      makeClip({ id: 'c1', submitter_name: 'Collin', timestamp_sec: 303, is_active: true, is_backup: false, title: 'Collin pick' }),
+    ];
+
+    const dupes = computeSameHostDuplicates(clips);
+    expect(dupes.get('j1')?.map((d) => d.otherClipId)).toEqual(['j2']);
+    expect(dupes.get('j2')?.map((d) => d.otherClipId)).toEqual(['j1']);
+    expect(dupes.get('j3')).toEqual([]);
+    expect(dupes.get('c1')).toEqual([]);
+  });
+
+  it('warns on same-host duplicates and on submitting a Backup near an Active clip, but never warns Active over Backup', () => {
+    const clips = [
+      makeClip({ id: 'j-backup', submitter_name: 'Jason', timestamp_sec: 303, is_active: false, is_backup: true, title: 'Jason backup' }),
+      makeClip({ id: 'c-active', submitter_name: 'Collin', timestamp_sec: 761, is_active: true, is_backup: false, title: 'Gaywatch in shambles' }),
+    ];
+
+    // Same-host duplicate within ±10s (both backup)
+    const dupWarn = findSubmitWarnings(clips, {
+      submitter_name: 'Jason',
+      timestamp_sec: 308,
+      is_backup: true,
+    });
+    expect(dupWarn.sameHostDuplicates.map((c) => c.id)).toEqual(['j-backup']);
+    expect(dupWarn.activeConflictsForBackup).toEqual([]);
+
+    // Entering a Backup near Collin's Active clip -> warns
+    const backupVsActive = findSubmitWarnings(clips, {
+      submitter_name: 'Jason',
+      timestamp_sec: 761,
+      is_backup: true,
+    });
+    expect(backupVsActive.sameHostDuplicates).toEqual([]);
+    expect(backupVsActive.activeConflictsForBackup.map((c) => c.id)).toEqual(['c-active']);
+
+    // Entering an Active clip near Jason's Backup -> no active-over-backup warning
+    const activeVsBackup = findSubmitWarnings(clips, {
+      submitter_name: 'Collin',
+      timestamp_sec: 303,
+      is_backup: false,
+    });
+    expect(activeVsBackup.sameHostDuplicates).toEqual([]);
+    expect(activeVsBackup.activeConflictsForBackup).toEqual([]);
   });
 });

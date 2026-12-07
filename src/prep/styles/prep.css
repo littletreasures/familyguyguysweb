@@ -440,6 +440,12 @@
   color: var(--black, #1a1a1a);
 }
 
+.prep-alert--warning {
+  background: #fef3c7;
+  color: #78350f;
+  border-color: #b45309;
+}
+
 .prep-checkbox-row {
   display: flex;
   align-items: center;
@@ -629,6 +635,11 @@
   background: #fffbeb;
 }
 
+.prep-cue-row.is-duplicate {
+  opacity: 1;
+  border-color: #b45309;
+}
+
 .prep-cue-row.is-backup {
   background: #f3f2ed;
   border-style: dashed;
@@ -692,6 +703,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
+}
+
+.prep-overlap-banner--duplicate {
+  border-color: #be123c;
+  background: #ffe4e6;
+  color: #881337;
 }
 
 /* Native Modal Dialog */

@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { slotClipsIntoActs } from '../lib/acts';
 import { buildCuePlayerBlock, buildObsidianNote } from '../lib/exports';
-import { computeClipOverlaps, computeHostCounts, isClipActive } from '../lib/overlaps';
+import { computeClipOverlaps, computeHostCounts, computeSameHostDuplicates, isClipActive } from '../lib/overlaps';
 import { PrepApiError, deletePrepClip, setPrepClipStatus } from '../lib/prepApi';
 import type { PrepClip, PrepEpisode } from '../lib/types';
 import { formatTimestamp } from '../lib/vtt';
@@ -24,7 +24,7 @@ export interface PrepDashboardViewProps {
   revealBlindTags: boolean;
   revealingTags?: boolean;
   onToggleRevealBlindTags: () => void;
-  onEpisodeUpdated: (episode: PrepEpisode) => void;
+  onEpisodeUpdated: (episode: PrepEpisode, importedClips?: PrepClip[]) => void;
   onEpisodeDeleted: () => void;
   onClipUpdated: (clip: PrepClip) => void;
   onClipDeleted: (clipId: string) => void;
@@ -56,6 +56,7 @@ export function PrepDashboardView({
 }: PrepDashboardViewProps) {
   const [showAdminPanel, setShowAdminPanel] = useState(false);
   const [dismissedOverlaps, setDismissedOverlaps] = useState<Set<string>>(() => new Set());
+  const [dismissedDuplicates, setDismissedDuplicates] = useState<Set<string>>(() => new Set());
   const [pendingClipIds, setPendingClipIds] = useState<Set<string>>(() => new Set());
   const [actionError, setActionError] = useState('');
 
@@ -68,6 +69,7 @@ export function PrepDashboardView({
   );
 
   const overlapsMap = useMemo(() => computeClipOverlaps(clips), [clips]);
+  const sameHostDupesMap = useMemo(() => computeSameHostDuplicates(clips), [clips]);
   const counts = useMemo(
     () => computeHostCounts(clips, episode.guest_name),
     [clips, episode.guest_name]
@@ -106,6 +108,15 @@ export function PrepDashboardView({
 
   function handleKeepBoth(clipId: string, otherClipIds: string[]) {
     setDismissedOverlaps((prev) => {
+      const next = new Set(prev);
+      next.add(clipId);
+      for (const id of otherClipIds) next.add(id);
+      return next;
+    });
+  }
+
+  function handleKeepDuplicate(clipId: string, otherClipIds: string[]) {
+    setDismissedDuplicates((prev) => {
       const next = new Set(prev);
       next.add(clipId);
       for (const id of otherClipIds) next.add(id);
@@ -207,9 +218,12 @@ export function PrepDashboardView({
         <EpisodeAdminPanel
           pin={pin}
           initialEpisode={episode}
-          onSaved={(updated) => {
-            onEpisodeUpdated(updated);
-            setShowAdminPanel(false);
+          existingClips={clips}
+          onSaved={(updated, importedClips, keepOpen) => {
+            onEpisodeUpdated(updated, importedClips);
+            if (!keepOpen) {
+              setShowAdminPanel(false);
+            }
           }}
           onDeleted={onEpisodeDeleted}
           onCancel={() => setShowAdminPanel(false)}
@@ -306,13 +320,16 @@ export function PrepDashboardView({
                   const activeOverlaps = overlaps.filter((o) => o.isBothActive);
                   const showOverlapWarning =
                     activeOverlaps.length > 0 && !dismissedOverlaps.has(clip.id);
+                  const sameHostDupes = sameHostDupesMap.get(clip.id) || [];
+                  const showDuplicateWarning =
+                    sameHostDupes.length > 0 && !dismissedDuplicates.has(clip.id);
                   const isBusy = pendingClipIds.has(clip.id);
                   const maskTag = clip.hide_tag_from_others && !revealBlindTags;
 
                   return (
                     <li
                       key={clip.id}
-                      className={`prep-cue-row ${isCheckedBackup ? 'is-backup' : ''} ${showOverlapWarning ? 'is-overlap-active' : ''}`.trim()}
+                      className={`prep-cue-row ${isCheckedBackup ? 'is-backup' : ''} ${showOverlapWarning ? 'is-overlap-active' : ''} ${showDuplicateWarning ? 'is-duplicate' : ''}`.trim()}
                     >
                       <input
                         type="checkbox"
@@ -385,6 +402,37 @@ export function PrepDashboardView({
                                 onClick={() => handleSetClipState(clip, false)}
                               >
                                 Demote Mine to Backup
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {showDuplicateWarning && (
+                          <div className="prep-overlap-banner prep-overlap-banner--duplicate" role="status">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                              <Zap size={15} aria-hidden="true" />
+                              <span>
+                                POSSIBLE DUPLICATE (same host within ±10s):{' '}
+                                {sameHostDupes
+                                  .map(
+                                    (d) =>
+                                      `${formatTimestamp(d.otherTimestampSec)} "${d.otherTitle}" (${d.otherIsActive ? 'Active' : 'Backup'})`
+                                  )
+                                  .join(' · ')}
+                              </span>
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="prep-btn prep-btn--secondary prep-btn--sm"
+                                onClick={() =>
+                                  handleKeepDuplicate(
+                                    clip.id,
+                                    sameHostDupes.map((d) => d.otherClipId)
+                                  )
+                                }
+                              >
+                                Keep Both
                               </button>
                             </div>
                           </div>

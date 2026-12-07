@@ -117,13 +117,14 @@ CREATE TABLE IF NOT EXISTS public.prep_clips (
   context_note text NOT NULL DEFAULT ''
     CHECK (length(context_note) <= 500),
   glossary_tag text NOT NULL DEFAULT 'General'
-    CHECK (glossary_tag IN (
+    CONSTRAINT prep_clips_glossary_tag_check CHECK (glossary_tag IN (
       'General',
       'Dud/Stud/Pud',
       'Gagger''s Gold',
       'Structurehead Cap',
       'Oof of the Ep',
       'Stewie Gay Watch',
+      'Lore',
       'Continuity Error',
       'Mentat Moment',
       'Chubtext'

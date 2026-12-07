@@ -298,8 +298,23 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
         revealBlindTags={revealBlindTags}
         revealingTags={revealingTags}
         onToggleRevealBlindTags={handleToggleRevealBlindTags}
-        onEpisodeUpdated={(updated) => {
+        onEpisodeUpdated={async (updated, importedClips) => {
           setEpisode(updated);
+          if (importedClips && importedClips.length > 0 && hostPin) {
+            try {
+              const refreshed = await listPrepClips(updated.id, {
+                pin: hostPin,
+                revealHidden: revealBlindTags,
+              });
+              setClips(refreshed);
+            } catch {
+              setClips((prev) => {
+                const seen = new Set(prev.map((c) => c.id));
+                const added = importedClips.filter((c) => !seen.has(c.id));
+                return [...prev, ...added];
+              });
+            }
+          }
           if (updated.code.toUpperCase() !== route.code) {
             handleNavigate(`/prep/${updated.code.toLowerCase()}/dashboard`);
           }

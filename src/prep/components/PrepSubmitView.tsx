@@ -1,6 +1,6 @@
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EyeOff, LayoutDashboard, Lock, Plus, Send, Trash2 } from 'lucide-react';
-import { computeHostCounts, isClipActive } from '../lib/overlaps';
+import { computeHostCounts, findSubmitWarnings, isClipActive } from '../lib/overlaps';
 import { PrepApiError, createPrepClip, deletePrepClip, setPrepClipStatus } from '../lib/prepApi';
 import {
   CORE_HOSTS,
@@ -88,6 +88,7 @@ export function PrepSubmitView({
   const [feedFilter, setFeedFilter] = useState<'mine' | 'all'>('mine');
 
   const [submitting, setSubmitting] = useState(false);
+  const [awaitingWarningConfirm, setAwaitingWarningConfirm] = useState(false);
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
 
@@ -125,6 +126,27 @@ export function PrepSubmitView({
     return sorted.filter((c) => c.submitter_name.trim().toLowerCase() === target);
   }, [clips, feedFilter, activeSubmitter]);
 
+  const parsedSec = useMemo(() => parseTimestampToSec(timestampInput), [timestampInput]);
+
+  const submitWarnings = useMemo(() => {
+    if (parsedSec === null || !activeSubmitter) {
+      return { sameHostDuplicates: [], activeConflictsForBackup: [] };
+    }
+    return findSubmitWarnings(clips, {
+      submitter_name: activeSubmitter,
+      timestamp_sec: parsedSec,
+      is_backup: isBackup,
+    });
+  }, [clips, activeSubmitter, parsedSec, isBackup]);
+
+  const hasSubmitWarnings =
+    submitWarnings.sameHostDuplicates.length > 0 ||
+    submitWarnings.activeConflictsForBackup.length > 0;
+
+  useEffect(() => {
+    setAwaitingWarningConfirm(false);
+  }, [timestampInput, activeSubmitter, isBackup]);
+
   function handleSelectSubmitter(name: string) {
     setSubmitter(name);
     try {
@@ -158,11 +180,7 @@ export function PrepSubmitView({
     titleInputRef.current?.focus();
   }
 
-  async function handleSubmitClip(e: React.FormEvent) {
-    e.preventDefault();
-    setFormError('');
-    setFormSuccess('');
-
+  async function performSubmitClip() {
     if (!activeSubmitter) {
       setFormError('Please enter your name first.');
       return;
@@ -202,12 +220,43 @@ export function PrepSubmitView({
       setContextNote('');
       setHideTag(false);
       setIsBackup(false);
+      setAwaitingWarningConfirm(false);
       setFormSuccess(`Added ${formattedTime} "${created.title}" for ${activeSubmitter}.`);
     } catch (err) {
       setFormError(err instanceof PrepApiError ? err.message : 'Failed to save clip.');
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleSubmitClip(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError('');
+    setFormSuccess('');
+
+    if (!activeSubmitter) {
+      setFormError('Please enter your name first.');
+      return;
+    }
+
+    const sec = parseTimestampToSec(timestampInput);
+    if (sec === null) {
+      setFormError('Enter a valid timestamp like 03:18 or 14:05.');
+      return;
+    }
+
+    const cleanTitle = clipTitle.trim();
+    if (!cleanTitle) {
+      setFormError('Please add a short label/title for this clip.');
+      return;
+    }
+
+    if (hasSubmitWarnings && !awaitingWarningConfirm) {
+      setAwaitingWarningConfirm(true);
+      return;
+    }
+
+    await performSubmitClip();
   }
 
   async function handleHostToggleBackup(clip: PrepClip) {
@@ -516,6 +565,53 @@ export function PrepSubmitView({
                 <span>Mark as Backup (skip unless needed)</span>
               </label>
             </div>
+
+            {hasSubmitWarnings && (
+              <div
+                className="prep-alert prep-alert--warning"
+                role={awaitingWarningConfirm ? 'alert' : 'status'}
+                style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}
+              >
+                {submitWarnings.sameHostDuplicates.map((dup) => (
+                  <div key={`dup-${dup.id}`}>
+                    Possible duplicate: <strong>{activeSubmitter}</strong> already has a clip at{' '}
+                    <strong>{formatTimestamp(dup.timestamp_sec)}</strong> (&ldquo;{dup.title}&rdquo;,{' '}
+                    {isClipActive(dup) ? 'Active' : 'Backup'}).
+                  </div>
+                ))}
+
+                {submitWarnings.activeConflictsForBackup.map((act) => (
+                  <div key={`active-${act.id}`}>
+                    Active clip already exists: <strong>{act.submitter_name}</strong> has an Active clip at{' '}
+                    <strong>{formatTimestamp(act.timestamp_sec)}</strong> (&ldquo;{act.title}&rdquo;). Active clips take precedence over backups.
+                  </div>
+                ))}
+
+                {awaitingWarningConfirm && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.25rem' }}>
+                    <button
+                      type="button"
+                      className="prep-btn prep-btn--primary prep-btn--sm"
+                      disabled={submitting}
+                      onClick={() => {
+                        setFormError('');
+                        performSubmitClip();
+                      }}
+                    >
+                      {submitting ? 'Saving Clip…' : 'Yes, Submit Anyway'}
+                    </button>
+                    <button
+                      type="button"
+                      className="prep-btn prep-btn--secondary prep-btn--sm"
+                      disabled={submitting}
+                      onClick={() => setAwaitingWarningConfirm(false)}
+                    >
+                      Keep Editing
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {formError && (
               <div className="prep-alert prep-alert--error" role="alert" style={{ marginBottom: '1rem' }}>

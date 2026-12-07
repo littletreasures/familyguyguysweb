@@ -1,16 +1,21 @@
 import React, { useId, useMemo, useRef, useState } from 'react';
 import { Trash2, Upload } from 'lucide-react';
-import { formatPlotActsAsMarkdown, parsePlotActsInput } from '../lib/acts';
-import { PrepApiError, deletePrepEpisode, upsertPrepEpisode } from '../lib/prepApi';
-import type { PrepEpisode, PrepEpisodeStatus } from '../lib/types';
+import { formatPlotActsAsMarkdown, parsePlotActsWithCues } from '../lib/acts';
+import { PrepApiError, createPrepClip, deletePrepEpisode, upsertPrepEpisode } from '../lib/prepApi';
+import type { PrepClip, PrepEpisode, PrepEpisodeStatus } from '../lib/types';
 import { formatTimestamp, parseVtt } from '../lib/vtt';
 
 export interface EpisodeAdminPanelProps {
   pin: string;
   initialEpisode?: PrepEpisode | null;
-  onSaved: (episode: PrepEpisode) => void;
+  existingClips?: PrepClip[];
+  onSaved: (episode: PrepEpisode, importedClips?: PrepClip[], keepOpen?: boolean) => void;
   onDeleted?: (episodeId: string) => void;
   onCancel?: () => void;
+}
+
+function makeClipDedupeKey(submitterName: string, timestampSec: number, title: string): string {
+  return `${submitterName.trim().toLowerCase()}|${timestampSec}|${title.trim().toLowerCase()}`;
 }
 
 const DEFAULT_ACTS_TEMPLATE = `## Act 1 (00:00-04:30)
@@ -39,6 +44,7 @@ function toLocalDatetimeValue(iso: string | null | undefined): string {
 export function EpisodeAdminPanel({
   pin,
   initialEpisode = null,
+  existingClips = [],
   onSaved,
   onDeleted,
   onCancel,
@@ -62,6 +68,8 @@ export function EpisodeAdminPanel({
       ? formatPlotActsAsMarkdown(initialEpisode.plot_acts_json)
       : DEFAULT_ACTS_TEMPLATE
   );
+  const [importDetectedCues, setImportDetectedCues] = useState(true);
+  const [hideImportedTags, setHideImportedTags] = useState(true);
 
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -69,7 +77,12 @@ export function EpisodeAdminPanel({
   const [successMsg, setSuccessMsg] = useState('');
 
   const parsedVttCount = useMemo(() => parseVtt(vttRaw).length, [vttRaw]);
-  const parsedActsPreview = useMemo(() => parsePlotActsInput(actsRaw), [actsRaw]);
+  const parsedActsPreview = useMemo(() => parsePlotActsWithCues(actsRaw), [actsRaw]);
+  const activeCueCount = useMemo(
+    () => parsedActsPreview.extractedCues.filter((c) => c.is_active && !c.is_backup).length,
+    [parsedActsPreview.extractedCues]
+  );
+  const backupCueCount = parsedActsPreview.extractedCues.length - activeCueCount;
 
   async function handleVttFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -108,6 +121,11 @@ export function EpisodeAdminPanel({
       }
     }
 
+    const shouldImport =
+      importDetectedCues &&
+      status === 'open' &&
+      parsedActsPreview.extractedCues.length > 0;
+
     setSaving(true);
     try {
       const saved = await upsertPrepEpisode(pin, {
@@ -120,11 +138,66 @@ export function EpisodeAdminPanel({
         imessage_chat_key: chatKey.trim() || 'default',
         guest_name: guestName.trim() || null,
         vtt_raw: vttRaw,
-        plot_acts_json: parsedActsPreview.acts,
+        plot_acts_json: shouldImport ? parsedActsPreview.cleanActs : parsedActsPreview.acts,
         status,
       });
-      setSuccessMsg(`Saved ${saved.code} — ${saved.title}.`);
-      onSaved(saved);
+
+      const importedClips: PrepClip[] = [];
+      let skippedDuplicates = 0;
+      const importErrors: string[] = [];
+
+      if (shouldImport) {
+        const seenKeys = new Set(
+          existingClips.map((c) =>
+            makeClipDedupeKey(c.submitter_name, c.timestamp_sec, c.title)
+          )
+        );
+
+        for (const cue of parsedActsPreview.extractedCues) {
+          const key = makeClipDedupeKey(cue.submitter_name, cue.timestamp_sec, cue.title);
+          if (seenKeys.has(key)) {
+            skippedDuplicates += 1;
+            continue;
+          }
+
+          try {
+            const created = await createPrepClip({
+              episode_id: saved.id,
+              submitter_name: cue.submitter_name,
+              timestamp_sec: cue.timestamp_sec,
+              timestamp_display: cue.timestamp_display,
+              title: cue.title,
+              context_note: cue.context_note,
+              glossary_tag: cue.glossary_tag,
+              hide_tag_from_others: hideImportedTags || cue.hide_tag_from_others,
+              is_active: cue.is_active,
+              is_backup: cue.is_backup,
+            });
+            importedClips.push(created);
+            seenKeys.add(key);
+          } catch (err) {
+            const reason =
+              err instanceof PrepApiError ? err.message : 'Failed to create clip.';
+            importErrors.push(`${cue.timestamp_display} "${cue.title}": ${reason}`);
+          }
+        }
+      }
+
+      if (importErrors.length > 0) {
+        setErrorMsg(
+          `Saved ${saved.code}, imported ${importedClips.length} clip(s), but ${importErrors.length} failed: ${importErrors[0]}`
+        );
+        onSaved(saved, importedClips, true);
+      } else {
+        const importSummary = shouldImport
+          ? ` Imported ${importedClips.length} clip card${importedClips.length === 1 ? '' : 's'}${skippedDuplicates > 0 ? ` (${skippedDuplicates} already existed)` : ''}.`
+          : '';
+        setSuccessMsg(`Saved ${saved.code} — ${saved.title}.${importSummary}`);
+        if (shouldImport) {
+          setActsRaw(formatPlotActsAsMarkdown(saved.plot_acts_json));
+        }
+        onSaved(saved, importedClips, false);
+      }
     } catch (err) {
       setErrorMsg(err instanceof PrepApiError ? err.message : 'Failed to save episode.');
     } finally {
@@ -360,13 +433,57 @@ export function EpisodeAdminPanel({
               {parsedActsPreview.error}
             </div>
           ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.25rem' }}>
-              {parsedActsPreview.acts.map((act, idx) => (
-                <span key={`${act.title}-${idx}`} className="prep-tag-chip">
-                  {act.title}: {formatTimestamp(act.start_sec)}–{formatTimestamp(act.end_sec)}
-                </span>
-              ))}
-            </div>
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.25rem' }}>
+                {parsedActsPreview.acts.map((act, idx) => (
+                  <span key={`${act.title}-${idx}`} className="prep-tag-chip">
+                    {act.title}: {formatTimestamp(act.start_sec)}–{formatTimestamp(act.end_sec)}
+                  </span>
+                ))}
+              </div>
+
+              {parsedActsPreview.extractedCues.length > 0 && (
+                <div
+                  className="prep-alert prep-alert--info"
+                  style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}
+                >
+                  <div>
+                    Detected <strong>{parsedActsPreview.extractedCues.length}</strong> cue line
+                    {parsedActsPreview.extractedCues.length === 1 ? '' : 's'} ({activeCueCount} active,{' '}
+                    {backupCueCount} backup) across your Acts.
+                  </div>
+
+                  <label className="prep-checkbox-row" style={{ background: '#ffffff' }}>
+                    <input
+                      type="checkbox"
+                      checked={importDetectedCues && status === 'open'}
+                      disabled={status !== 'open'}
+                      onChange={(e) => setImportDetectedCues(e.target.checked)}
+                    />
+                    <span>
+                      Import detected cue lines as clip cards &amp; strip them from Act summaries
+                    </span>
+                  </label>
+
+                  {status !== 'open' && (
+                    <span className="prep-hint" style={{ color: '#1a1a1a' }}>
+                      Change Prep Status to <strong>Open</strong> to import cue lines as clip cards.
+                    </span>
+                  )}
+
+                  {importDetectedCues && status === 'open' && (
+                    <label className="prep-checkbox-row" style={{ background: '#ffffff' }}>
+                      <input
+                        type="checkbox"
+                        checked={hideImportedTags}
+                        onChange={(e) => setHideImportedTags(e.target.checked)}
+                      />
+                      <span>Hide tags on imported clips from other hosts</span>
+                    </label>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
 
