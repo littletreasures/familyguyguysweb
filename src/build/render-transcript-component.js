@@ -8,6 +8,7 @@ import { formatSeconds } from './format-time.js';
 import { resolveEpisodeImage } from './build-page-metadata.js';
 import { validateAudioUrlShape } from './validate-audio.js';
 import { deriveRssEmbed } from './rss-embed.js';
+import { buildEpisodeCanonicalPath, formatEpisodeCodeDisplay } from './episode-slug.js';
 
 const e = React.createElement;
 
@@ -126,7 +127,13 @@ function renderDossierCard(title, items, variant) {
   );
 }
 
-export function RenderEpisodeReviewPage({ episode, transcript, cohosts }) {
+export function RenderEpisodeReviewPage({
+  episode,
+  transcript,
+  cohosts,
+  prevEpisode = null,
+  nextEpisode = null,
+}) {
   const epNumber = episode.episode_number ?? episode.episodeNumber ?? 1;
   const epSeason = episode.season ?? 1;
   const airDate = episode.air_date ?? episode.airDate ?? 'Original Air Date Unknown';
@@ -673,6 +680,49 @@ export function RenderEpisodeReviewPage({ episode, transcript, cohosts }) {
               )
             )
           )
-    )
+    ),
+    prevEpisode || nextEpisode
+      ? e(
+          'nav',
+          { 'aria-label': 'Episode navigation', className: 'episode-prev-next-nav' },
+          prevEpisode
+            ? e(
+                'a',
+                {
+                  href: buildEpisodeCanonicalPath(prevEpisode),
+                  className: 'episode-nav-link episode-nav-link--prev',
+                  rel: 'prev',
+                },
+                e('span', { className: 'episode-nav-dir' }, '← Previous Episode'),
+                e(
+                  'span',
+                  { className: 'episode-nav-title' },
+                  `${formatEpisodeCodeDisplay(prevEpisode.season, prevEpisode.episode_number ?? prevEpisode.episodeNumber)}: ${prevEpisode.title || 'Untitled Episode'}`
+                )
+              )
+            : e('span', { className: 'episode-nav-spacer', 'aria-hidden': 'true' }),
+          e(
+            'a',
+            { href: '/reviews', className: 'episode-nav-link episode-nav-link--all' },
+            'All Reviews'
+          ),
+          nextEpisode
+            ? e(
+                'a',
+                {
+                  href: buildEpisodeCanonicalPath(nextEpisode),
+                  className: 'episode-nav-link episode-nav-link--next',
+                  rel: 'next',
+                },
+                e('span', { className: 'episode-nav-dir' }, 'Next Episode →'),
+                e(
+                  'span',
+                  { className: 'episode-nav-title' },
+                  `${formatEpisodeCodeDisplay(nextEpisode.season, nextEpisode.episode_number ?? nextEpisode.episodeNumber)}: ${nextEpisode.title || 'Untitled Episode'}`
+                )
+              )
+            : e('span', { className: 'episode-nav-spacer', 'aria-hidden': 'true' })
+        )
+      : null
   );
 }

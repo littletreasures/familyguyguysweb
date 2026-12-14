@@ -56,6 +56,7 @@ interface SupabaseEpisodeRow extends SitemapEpisodeInput {
 }
 
 // Precompute canonical route lookup indexes from build-time manifest
+const STATIC_HTML_ROUTES = new Set(['/episodes', '/glossary', '/headers-gaggs', '/contact', '/guest']);
 const CANONICAL_SLUGS = new Set<string>();
 const ID_TO_CANONICAL_SLUG = new Map<string, string>();
 const CODE_TO_CANONICAL_SLUG = new Map<string, string>();
@@ -309,12 +310,21 @@ async function handleReviewsRequest(
     return makeRedirect(`${SITE_ORIGIN}/reviews${url.search}`, 301);
   }
 
-  if (
-    url.pathname === '/reviews' ||
-    url.pathname.startsWith('/reviews/season/') ||
-    url.pathname.startsWith('/reviews/host/')
-  ) {
+  if (url.pathname === '/reviews') {
     return env.ASSETS.fetch(request);
+  }
+
+  if (url.pathname.startsWith('/reviews/season/') || url.pathname.startsWith('/reviews/host/')) {
+    const isSeasonRoute = /^\/reviews\/season\/\d+(\/)?$/i.test(url.pathname);
+    const isHostRoute = /^\/reviews\/host\/[^/]+(\/)?$/i.test(url.pathname);
+    if (isSeasonRoute || isHostRoute) {
+      if (url.pathname.endsWith('/')) {
+        const stripped = url.pathname.slice(0, -1);
+        return makeRedirect(`${SITE_ORIGIN}${stripped}${url.search}`, 301);
+      }
+      return fetchSpaShell(request, env, 200, 'noindex, follow');
+    }
+    return fetchSpaShell(request, env, 404, 'noindex');
   }
 
   const rawRest = url.pathname.slice('/reviews/'.length);
@@ -381,9 +391,19 @@ export default {
   async fetch(request: Request, env: Env, ctx?: WorkerExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
-    // Belt-and-suspenders host canonicalization (alongside Cloudflare Dynamic Redirect Rule)
-    if (url.hostname === 'www.familyguyguys.com') {
+    // Belt-and-suspenders host & HTTPS canonicalization (alongside Cloudflare Dynamic Redirect Rule)
+    if (
+      url.hostname === 'www.familyguyguys.com' ||
+      (url.protocol === 'http:' && url.hostname === 'familyguyguys.com')
+    ) {
       return makeRedirect(`${SITE_ORIGIN}${url.pathname}${url.search}`, 301);
+    }
+
+    if (
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      (url.pathname === '/home' || url.pathname === '/home/')
+    ) {
+      return makeRedirect(`${SITE_ORIGIN}/${url.search}`, 301);
     }
 
     if (
@@ -391,6 +411,21 @@ export default {
       url.pathname === '/sitemap.xml'
     ) {
       return handleSitemapRequest(request, env, ctx);
+    }
+
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      const hasTrailingSlash = url.pathname.length > 1 && url.pathname.endsWith('/');
+      const strippedPath = hasTrailingSlash ? url.pathname.slice(0, -1) : url.pathname;
+      if (STATIC_HTML_ROUTES.has(strippedPath)) {
+        if (hasTrailingSlash) {
+          return makeRedirect(`${SITE_ORIGIN}${strippedPath}${url.search}`, 301);
+        }
+        const assetRes = await env.ASSETS.fetch(request);
+        if (assetRes.status === 404) {
+          return fetchSpaShell(request, env, 200);
+        }
+        return assetRes;
+      }
     }
 
     if (
@@ -415,6 +450,10 @@ export default {
       return handleReviewsRequest(request, env, url, ctx);
     }
 
-    return env.ASSETS.fetch(request);
+    const assetRes = await env.ASSETS.fetch(request);
+    if (assetRes.status === 404 && (request.method === 'GET' || request.method === 'HEAD')) {
+      return fetchSpaShell(request, env, 404, 'noindex');
+    }
+    return assetRes;
   },
 };

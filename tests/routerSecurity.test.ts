@@ -307,4 +307,36 @@ describe('Router 404 Security & DOM Creation', () => {
     expect(notFoundNodes?.length).toBe(1);
     expect(notFoundEl?.children.length).toBe(1);
   });
+
+  it('allows native document navigation when a target page container is absent (stripped prerendered page)', () => {
+    let clickHandler: ((e: any) => void) | null = null;
+    (globalThis as any).document.addEventListener = (event: string, cb: (e: any) => void) => {
+      if (event === 'click') clickHandler = cb;
+    };
+
+    initRouter();
+    expect(clickHandler).toBeTruthy();
+
+    const anchor = (globalThis as any).document.createElement('a');
+    anchor.setAttribute('href', '/episodes');
+    let prevented = false;
+    clickHandler!({
+      target: anchor,
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    expect(prevented).toBe(false);
+
+    const homeAnchor = (globalThis as any).document.createElement('a');
+    homeAnchor.setAttribute('href', '/');
+    let homePrevented = false;
+    clickHandler!({
+      target: homeAnchor,
+      preventDefault() {
+        homePrevented = true;
+      },
+    });
+    expect(homePrevented).toBe(true);
+  });
 });

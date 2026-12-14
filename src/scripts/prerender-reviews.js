@@ -105,6 +105,22 @@ ${publishedRoutes.join('\n')}
     }
   }
 
+  const chronologicalPublished = episodes
+    .filter((ep) => !ep.watch_status || ep.watch_status === 'published')
+    .slice()
+    .sort(
+      (a, b) =>
+        (a.season || 0) - (b.season || 0) ||
+        (a.episode_number ?? a.episodeNumber ?? 0) - (b.episode_number ?? b.episodeNumber ?? 0)
+    );
+  const adjacentMap = new Map();
+  chronologicalPublished.forEach((ep, idx) => {
+    adjacentMap.set(ep.id, {
+      prevEpisode: idx > 0 ? chronologicalPublished[idx - 1] : null,
+      nextEpisode: idx < chronologicalPublished.length - 1 ? chronologicalPublished[idx + 1] : null,
+    });
+  });
+
   let generatedCount = 0;
   let withTranscriptCount = 0;
 
@@ -135,9 +151,16 @@ ${publishedRoutes.join('\n')}
 
     const metadata = buildEpisodePageMetadata(episode, transcript);
     const jsonLd = buildEpisodeJsonLd(episode, transcript);
+    const adjacent = adjacentMap.get(episode.id) || { prevEpisode: null, nextEpisode: null };
 
     const bodyMarkup = renderToStaticMarkup(
-      React.createElement(RenderEpisodeReviewPage, { episode, transcript, cohosts })
+      React.createElement(RenderEpisodeReviewPage, {
+        episode,
+        transcript,
+        cohosts,
+        prevEpisode: adjacent.prevEpisode,
+        nextEpisode: adjacent.nextEpisode,
+      })
     );
 
     const isFixture =
@@ -202,25 +225,9 @@ ${publishedRoutes.join('\n')}
     })
     .join('\n');
 
-  let reviewsIndexHtml = templateHtml
-    .replace(/<title>[\s\S]*?<\/title>/i, '<title>Episode Reviews — Family Guy Guys Podcast</title>')
-    .replace(
-      /<meta name="description"[^>]*>/gi,
-      '<meta name="description" content="Episode reviews, host ratings, and full spoken podcast transcripts for every Family Guy episode reviewed by Collin, Tyler, and Jason.">'
-    )
-    .replace(/<link rel="canonical"[^>]*>/gi, '')
-    .replace(/<meta property="og:title"[^>]*>/gi, '<meta property="og:title" content="Episode Reviews — Family Guy Guys Podcast">')
-    .replace(/<meta property="og:url"[^>]*>/gi, '<meta property="og:url" content="https://familyguyguys.com/reviews">')
-    .replace(/<meta property="twitter:title"[^>]*>/gi, '<meta property="twitter:title" content="Episode Reviews — Family Guy Guys Podcast">')
-    .replace(/<meta property="twitter:url"[^>]*>/gi, '<meta property="twitter:url" content="https://familyguyguys.com/reviews">')
-    .replace('</head>', '  <link rel="canonical" href="https://familyguyguys.com/reviews">\n</head>')
-    .replace('id="page-home" class="page active"', 'id="page-home" class="page" style="display:none;"')
-    .replace('id="page-reviews" class="page"', 'id="page-reviews" class="page active" style="display:block;"')
-    .replace('id="nav-home" class="active"', 'id="nav-home"')
-    .replace('id="nav-reviews"', 'id="nav-reviews" class="active"')
-    .replace(
-      '<div id="review-app"></div>',
-      `<div id="review-app">
+  const reviewsDesc =
+    'Episode reviews, host ratings, and full spoken podcast transcripts for every Family Guy episode reviewed by Collin, Tyler, and Jason.';
+  const reviewsStaticMarkup = `<div id="review-app">
         <section class="static-reviews-index" style="max-width:960px;margin:0 auto;padding:2rem 1rem;">
           <h1>Family Guy Guys Episode Reviews &amp; Transcripts</h1>
           <p>Browse chronological reviews, host ratings, and transcripts for every reviewed episode of Family Guy.</p>
@@ -228,8 +235,36 @@ ${publishedRoutes.join('\n')}
 ${catalogItemsHtml}
           </ul>
         </section>
-      </div>`
+      </div>`;
+
+  let reviewsIndexHtml = templateHtml
+    .replace(/<title>[\s\S]*?<\/title>/i, '<title>Episode Reviews — Family Guy Guys Podcast</title>')
+    .replace(
+      /<meta name="description"[^>]*>/gi,
+      `<meta name="description" content="${reviewsDesc}">`
+    )
+    .replace(/<link rel="canonical"[^>]*>/gi, '')
+    .replace(/<meta property="og:title"[^>]*>/gi, '<meta property="og:title" content="Episode Reviews — Family Guy Guys Podcast">')
+    .replace(/<meta property="og:description"[^>]*>/gi, `<meta property="og:description" content="${reviewsDesc}">`)
+    .replace(/<meta property="og:url"[^>]*>/gi, '<meta property="og:url" content="https://familyguyguys.com/reviews">')
+    .replace(/<meta property="twitter:title"[^>]*>/gi, '<meta property="twitter:title" content="Episode Reviews — Family Guy Guys Podcast">')
+    .replace(/<meta property="twitter:description"[^>]*>/gi, `<meta property="twitter:description" content="${reviewsDesc}">`)
+    .replace(/<meta property="twitter:url"[^>]*>/gi, '<meta property="twitter:url" content="https://familyguyguys.com/reviews">')
+    .replace('</head>', '  <link rel="canonical" href="https://familyguyguys.com/reviews">\n</head>')
+    .replace('id="nav-home" class="active"', 'id="nav-home"')
+    .replace('id="nav-reviews"', 'id="nav-reviews" class="active"');
+
+  if (/<main\b[^>]*>[\s\S]*?<\/main>/i.test(reviewsIndexHtml)) {
+    reviewsIndexHtml = reviewsIndexHtml.replace(
+      /<main\b[^>]*>[\s\S]*?<\/main>/i,
+      `<main>\n  <div class="page active" id="page-reviews" style="display:block;">\n    <div class="page-content halftone-bg" style="min-height:100vh;">\n      ${reviewsStaticMarkup}\n    </div>\n  </div>\n  </main>`
     );
+  } else {
+    reviewsIndexHtml = reviewsIndexHtml
+      .replace('id="page-home" class="page active"', 'id="page-home" class="page" style="display:none;"')
+      .replace('id="page-reviews" class="page"', 'id="page-reviews" class="page active" style="display:block;"')
+      .replace('<div id="review-app"></div>', reviewsStaticMarkup);
+  }
 
   const reviewsIndexDir = path.resolve(distDir, 'reviews');
   fs.mkdirSync(reviewsIndexDir, { recursive: true });

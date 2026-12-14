@@ -25,8 +25,19 @@ export default defineConfig({
             cleanPath !== "/reviews" &&
             cleanPath !== "/reviews/";
 
-          if (cleanPath === "/reviews" || cleanPath === "/reviews/") {
-            const indexPath = path.resolve(__dirname, "dist/reviews/index.html");
+          const staticRoutes = new Set([
+            "/reviews",
+            "/episodes",
+            "/glossary",
+            "/headers-gaggs",
+            "/contact",
+            "/guest",
+          ]);
+          const normalizedPath =
+            cleanPath.length > 1 && cleanPath.endsWith("/") ? cleanPath.slice(0, -1) : cleanPath;
+
+          if (staticRoutes.has(normalizedPath)) {
+            const indexPath = path.resolve(__dirname, `dist${normalizedPath}/index.html`);
             if (fs.existsSync(indexPath)) {
               res.setHeader("Content-Type", "text/html; charset=utf-8");
               return res.end(fs.readFileSync(indexPath, "utf-8"));

@@ -130,6 +130,26 @@ function updateMetadata(activePage, path, isNotFound) {
   }
 }
 
+export function resolveTargetPageKey(rawPath) {
+  if (typeof rawPath !== 'string') return null;
+  const path = rawPath.endsWith('/') && rawPath.length > 1 ? rawPath.slice(0, -1) : rawPath;
+  if (path === '/' || path === '/home') return 'home';
+  if (path === '/episodes') return 'episodes';
+  if (path === '/contact') return 'contact';
+  if (path === '/headers-gaggs') return 'headersGaggs';
+  if (path === '/glossary') return 'glossary';
+  if (path === '/guest') return 'guest';
+  if (path === '/prep' || path.startsWith('/prep/')) return 'prep';
+  if (
+    path === '/reviews' ||
+    path.startsWith('/reviews/season/') ||
+    path.startsWith('/reviews/host/')
+  ) {
+    return 'reviews';
+  }
+  return null;
+}
+
 export function initRouter() {
   // Bind all nav links and navigation handlers with strict non-app link filtering
   document.addEventListener('click', (e) => {
@@ -169,8 +189,14 @@ export function initRouter() {
       return; // Allow native browser document navigation
     }
 
-    e.preventDefault();
     const path = trimmedHref === '' ? '/' : trimmedHref;
+    const pathnameOnly = path.split('?')[0].split('#')[0] || '/';
+    const targetPageKey = resolveTargetPageKey(pathnameOnly);
+    if (targetPageKey && !getPages()[targetPageKey]) {
+      return; // Allow native browser document navigation when sibling page DOM is stripped
+    }
+
+    e.preventDefault();
     navigateTo(path);
   });
 

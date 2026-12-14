@@ -8,6 +8,12 @@ import {
   parseEpisodeCodeFromSlug,
 } from '../src/build/episode-slug.js';
 import { buildSitemapXml } from '../src/build/sitemap.js';
+import { PUBLISHED_EPISODE_ROUTES } from '../src/data/publishedEpisodes.ts';
+
+const KNOWN_CANONICAL_REVIEW_PATHS = new Set(
+  Object.values(PUBLISHED_EPISODE_ROUTES).map((slug) => `/reviews/${slug.toLowerCase()}`)
+);
+const STATIC_HTML_PATHS = new Set(['/reviews', '/episodes', '/glossary', '/headers-gaggs', '/contact', '/guest']);
 
 function createMockEnv(overrides: Partial<Env> = {}) {
   const assetsFetch = vi.fn(async (input: RequestInfo | URL) => {
@@ -25,9 +31,15 @@ function createMockEnv(overrides: Partial<Env> = {}) {
         headers: { 'Content-Type': 'application/xml; charset=utf-8' },
       });
     }
-    return new Response(`<html><body>Asset: ${pathname}</body></html>`, {
-      status: 200,
-      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    if (STATIC_HTML_PATHS.has(pathname) || KNOWN_CANONICAL_REVIEW_PATHS.has(pathname.toLowerCase())) {
+      return new Response(`<html><body>Asset: ${pathname}</body></html>`, {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8' },
+      });
+    }
+    return new Response('Not Found', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     });
   });
 
@@ -313,5 +325,65 @@ describe('Cloudflare Worker SEO & Routing Handler', () => {
     );
     expect(badPrep.status).toBe(404);
     expect(badPrep.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+  });
+
+  it('redirects plain HTTP production requests and /home to canonical HTTPS root with 301', async () => {
+    const { env } = createMockEnv();
+
+    const httpRoot = await worker.fetch(new Request('http://familyguyguys.com/'), env);
+    expect(httpRoot.status).toBe(301);
+    expect(httpRoot.headers.get('Location')).toBe('https://familyguyguys.com/');
+
+    const httpReviews = await worker.fetch(new Request('http://familyguyguys.com/reviews?s=1'), env);
+    expect(httpReviews.status).toBe(301);
+    expect(httpReviews.headers.get('Location')).toBe('https://familyguyguys.com/reviews?s=1');
+
+    const homeAlias = await worker.fetch(new Request('https://familyguyguys.com/home'), env);
+    expect(homeAlias.status).toBe(301);
+    expect(homeAlias.headers.get('Location')).toBe('https://familyguyguys.com/');
+
+    const homeSlash = await worker.fetch(new Request('https://familyguyguys.com/home/'), env);
+    expect(homeSlash.status).toBe(301);
+    expect(homeSlash.headers.get('Location')).toBe('https://familyguyguys.com/');
+  });
+
+  it('redirects trailing slashes on static HTML routes with 301 and serves canonicals with 200', async () => {
+    const { env } = createMockEnv();
+
+    for (const path of ['/glossary', '/episodes', '/contact', '/headers-gaggs', '/guest']) {
+      const slashRes = await worker.fetch(new Request(`https://familyguyguys.com${path}/`), env);
+      expect(slashRes.status).toBe(301);
+      expect(slashRes.headers.get('Location')).toBe(`https://familyguyguys.com${path}`);
+
+      const cleanRes = await worker.fetch(new Request(`https://familyguyguys.com${path}`), env);
+      expect(cleanRes.status).toBe(200);
+    }
+  });
+
+  it('serves /reviews/season/* and /reviews/host/* with 200 and noindex, follow, and 301-strips trailing slashes', async () => {
+    const { env } = createMockEnv();
+
+    const seasonRes = await worker.fetch(new Request('https://familyguyguys.com/reviews/season/1'), env);
+    expect(seasonRes.status).toBe(200);
+    expect(seasonRes.headers.get('X-Robots-Tag')).toBe('noindex, follow');
+
+    const seasonSlash = await worker.fetch(new Request('https://familyguyguys.com/reviews/season/1/'), env);
+    expect(seasonSlash.status).toBe(301);
+    expect(seasonSlash.headers.get('Location')).toBe('https://familyguyguys.com/reviews/season/1');
+
+    const hostRes = await worker.fetch(new Request('https://familyguyguys.com/reviews/host/jason'), env);
+    expect(hostRes.status).toBe(200);
+    expect(hostRes.headers.get('X-Robots-Tag')).toBe('noindex, follow');
+
+    const badSeason = await worker.fetch(new Request('https://familyguyguys.com/reviews/season/abc'), env);
+    expect(badSeason.status).toBe(404);
+    expect(badSeason.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
+
+  it('returns true HTTP 404 with X-Robots-Tag: noindex for unknown top-level routes', async () => {
+    const { env } = createMockEnv();
+    const res = await worker.fetch(new Request('https://familyguyguys.com/does-not-exist'), env);
+    expect(res.status).toBe(404);
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
   });
 });

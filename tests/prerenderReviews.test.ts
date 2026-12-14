@@ -821,6 +821,10 @@ describe('Phase 2 Prerendering Modules & Safety Gates', () => {
         expect(html).toContain('<link rel="apple-touch-icon" href="/favicon-192.png">');
         expect(html).toContain('<meta name="theme-color" content="#ff72c7">');
 
+        // Verify sibling page boilerplate was stripped from prerendered episode HTML
+        expect(html).not.toContain('id="page-home"');
+        expect(html).not.toContain('id="page-reviews"');
+
         // Verify visitor reviews island mount point & noscript progressive enhancement fallback
         expect(html).toContain(`<div id="visitor-reviews-root" data-episode-id="${epId}">`);
         expect(html).toContain('<noscript>');
@@ -828,11 +832,19 @@ describe('Phase 2 Prerendering Modules & Safety Gates', () => {
         expect(html).toContain('Visitor reviews require JavaScript to load and submit');
       }
 
+      // Verify chronological prev/next episode navigation links
+      const s1e2Slug = buildEpisodeSlug(fixtureEpisodes.find((e) => e.id === 's1e2'));
+      const s1e2Html = fs.readFileSync(path.resolve(distDir, `reviews/${s1e2Slug}/index.html`), 'utf8');
+      expect(s1e2Html).toContain('class="episode-prev-next-nav"');
+      expect(s1e2Html).toContain(`href="/reviews/${buildEpisodeSlug(fixtureEpisodes.find((e) => e.id === 's1e1'))}"`);
+      expect(s1e2Html).toContain(`href="/reviews/${buildEpisodeSlug(fixtureEpisodes.find((e) => e.id === 's1e3'))}"`);
+
       // Verify static /reviews index and sitemap.xml
       const reviewsIndexPath = path.resolve(distDir, 'reviews/index.html');
       expect(fs.existsSync(reviewsIndexPath)).toBe(true);
       const reviewsIndexHtml = fs.readFileSync(reviewsIndexPath, 'utf8');
       expect(reviewsIndexHtml).toContain('<link rel="canonical" href="https://familyguyguys.com/reviews">');
+      expect(reviewsIndexHtml).not.toContain('id="page-home"');
       for (const ep of fixtureEpisodes) {
         expect(reviewsIndexHtml).toContain(`href="/reviews/${buildEpisodeSlug(ep)}"`);
       }

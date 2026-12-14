@@ -85,9 +85,10 @@ export async function runGlossaryPrerender({ templatePath, outDir } = {}) {
   const renderedMarkup = renderToString(React.createElement(GlossaryApp, { publishedEpisodes }));
   $glossaryApp.html(renderedMarkup);
 
-  // 2. Activate #page-glossary and deactivate all other pages
+  // 2. Activate #page-glossary and strip inactive sibling pages
   $('.page').removeClass('active');
-  $('#page-glossary').addClass('active');
+  $('#page-glossary').addClass('active').css('display', 'block');
+  $('.page').not('#page-glossary').remove();
 
   // Synchronize nav links
   $('#nav-home').removeClass('active');

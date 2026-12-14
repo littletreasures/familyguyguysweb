@@ -84,9 +84,7 @@ export function assemblePrerenderedHtml({
   // Inject our customized tags right before </head>
   html = html.replace('</head>', `  ${headInjects.join('\n  ')}\n</head>`);
 
-  // 3. Inject prerendered episode content outside the React-controlled container
-  // In index.html, the main tag contains #page-home, #page-episodes, #page-reviews, etc.
-  // We hide #page-home and #page-reviews, and inject #prerendered-episode-content into <main>.
+  // 3. Inject prerendered episode content and strip hidden sibling page DOM
   const fixtureComment = isFixture ? '<!-- __FGG_FIXTURE__ -->\n    ' : '';
   const contentWrapper = `
     <!-- Prerendered Static Episode & Transcript Content (Static HTML First) -->
@@ -95,24 +93,22 @@ export function assemblePrerenderedHtml({
     </div>
   `;
 
-  // Hide default home page in the prerendered HTML shell
-  html = html.replace(
-    'id="page-home" class="page active"',
-    'id="page-home" class="page" style="display:none;"'
-  );
-  html = html.replace(
-    'id="page-reviews" class="page"',
-    'id="page-reviews" class="page" style="display:none;"'
-  );
-
   // Set active nav link to Reviews
   html = html.replace('id="nav-home" class="active"', 'id="nav-home"');
   html = html.replace('id="nav-reviews"', 'id="nav-reviews" class="active"');
 
-  // Inject content inside <main>
-  if (html.includes('</main>')) {
-    html = html.replace('</main>', `${contentWrapper}\n  </main>`);
+  // Replace <main>...</main> so only #page-prerendered-review remains inside <main>
+  if (/<main\b[^>]*>[\s\S]*?<\/main>/i.test(html)) {
+    html = html.replace(/<main\b[^>]*>[\s\S]*?<\/main>/i, `<main>${contentWrapper}\n  </main>`);
   } else {
+    html = html.replace(
+      'id="page-home" class="page active"',
+      'id="page-home" class="page" style="display:none;"'
+    );
+    html = html.replace(
+      'id="page-reviews" class="page"',
+      'id="page-reviews" class="page" style="display:none;"'
+    );
     html = html.replace('</body>', `${contentWrapper}\n</body>`);
   }
 
