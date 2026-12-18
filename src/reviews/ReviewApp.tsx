@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { supabase } from './lib/supabase';
 import { navigateTo } from '../router.js';
 import { deriveRssEmbed } from '../build/rss-embed.js';
 import { formatSeconds } from '../build/format-time.js';
@@ -13,6 +12,7 @@ import {
   findEpisodeByRouteId,
   findHostByRouteId,
   getNativeRatingDisplay,
+  optimizeCloudinaryUrl,
   parseCatalogQueryParams,
   sanitizeExternalHttpsUrl,
   type CatalogSortOrder,
@@ -288,9 +288,7 @@ export function parseBootstrapDataset(raw: unknown): PodcastDataset | null {
   const episodesRaw = data.episodes as Record<string, any>[];
   const reviewsRaw = Array.isArray(data.reviews) ? (data.reviews as Record<string, any>[]) : [];
   const configRaw =
-    data.config && typeof data.config === 'object'
-      ? (data.config as Record<string, any>)
-      : null;
+    data.config && typeof data.config === 'object' ? (data.config as Record<string, any>) : null;
   return buildDataset(cohostsRaw, episodesRaw, reviewsRaw, configRaw);
 }
 
@@ -339,6 +337,7 @@ function App() {
       setLoadError(null);
 
       try {
+        const { supabase } = await import('./lib/supabase');
         if (!supabase) {
           throw new Error(
             'Reviews database connection is not configured right now. Please try again later.'
@@ -429,9 +428,34 @@ function App() {
       }
     }
 
-    fetchData();
+    let idleHandle: number | null = null;
+    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
+    if (hasDataRef.current) {
+      if (
+        typeof window !== 'undefined' &&
+        typeof (window as any).requestIdleCallback === 'function'
+      ) {
+        idleHandle = (window as any).requestIdleCallback(() => fetchData(), { timeout: 2500 });
+      } else {
+        timeoutHandle = setTimeout(() => fetchData(), 2000);
+      }
+    } else {
+      fetchData();
+    }
+
     return () => {
       cancelled = true;
+      if (
+        idleHandle !== null &&
+        typeof window !== 'undefined' &&
+        typeof (window as any).cancelIdleCallback === 'function'
+      ) {
+        (window as any).cancelIdleCallback(idleHandle);
+      }
+      if (timeoutHandle !== null) {
+        clearTimeout(timeoutHandle);
+      }
     };
   }, [retryCount]);
 
@@ -492,9 +516,7 @@ function App() {
       const matched = dataset?.episodes.find(
         (ep) => ep.id.toLowerCase() === nextRoute.id.toLowerCase()
       );
-      window.location.href = matched
-        ? buildEpisodeCanonicalPath(matched)
-        : routeToPath(nextRoute);
+      window.location.href = matched ? buildEpisodeCanonicalPath(matched) : routeToPath(nextRoute);
       return;
     }
     navigateTo(routeToPath(nextRoute));
@@ -726,11 +748,13 @@ function CatalogPage({
 
         <h2 className="sr-only">Episodes</h2>
         <div className="mt-6 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {episodes.map((episode) => (
+          {episodes.map((episode, index) => (
             <EpisodeTile
               key={episode.id}
               episode={episode}
               ratingLabel={dataset.ratingScale.label}
+              priority={index < 3}
+              isLcp={index === 0}
               onOpen={() => onNavigate({ page: 'episode', id: episode.id })}
             />
           ))}
@@ -806,10 +830,14 @@ function CatalogPage({
 function EpisodeTile({
   episode,
   ratingLabel,
+  priority = false,
+  isLcp = false,
   onOpen,
 }: {
   episode: Episode;
   ratingLabel: string;
+  priority?: boolean;
+  isLcp?: boolean;
   onOpen: () => void;
 }) {
   return (
@@ -819,7 +847,12 @@ function EpisodeTile({
       className="block w-full text-left group animate-rise"
       aria-label={`Open reviews for ${episode.title}`}
     >
-      <EpisodePoster episode={episode} ratingScale={ratingLabel} />
+      <EpisodePoster
+        episode={episode}
+        ratingScale={ratingLabel}
+        priority={priority}
+        isLcp={isLcp}
+      />
     </button>
   );
 }
@@ -849,18 +882,23 @@ function EpisodePage({
     let cancelled = false;
     setTranscript(null);
 
-    if (!supabase || !resolvedEpisodeId) {
+    if (!resolvedEpisodeId) {
       setTranscriptLoading(false);
       return () => {
         cancelled = true;
       };
     }
 
-    const client = supabase;
     setTranscriptLoading(true);
 
     async function fetchTranscript() {
       try {
+        const { supabase } = await import('./lib/supabase');
+        if (!supabase || cancelled) {
+          if (!cancelled) setTranscriptLoading(false);
+          return;
+        }
+        const client = supabase;
         const res = await client
           .from('episode_transcripts')
           .select('episode_id, status, word_count, intro, sections, published_at')
@@ -1651,7 +1689,7 @@ function HostPage({
               const thumbSrc =
                 (episode.thumbnailStatus === 'uploaded' || episode.thumbnailStatus === 'manual') &&
                 episode.thumbnailUrl
-                  ? episode.thumbnailUrl
+                  ? optimizeCloudinaryUrl(episode.thumbnailUrl, 360)
                   : null;
               return (
                 <button
@@ -1667,6 +1705,7 @@ function HostPage({
                         alt={`Family Guy — ${episode.title}`}
                         className="w-full h-full object-cover"
                         loading="lazy"
+                        decoding="async"
                       />
                     ) : (
                       <span className="text-xs font-black uppercase tracking-widest text-[#4a4a4a]">
@@ -1713,19 +1752,24 @@ function EpisodePoster({
   episode,
   ratingScale,
   size = 'card',
+  priority = false,
+  isLcp = false,
 }: {
   episode: Episode;
   ratingScale: string;
   size?: 'card' | 'hero' | 'detail' | 'mini';
+  priority?: boolean;
+  isLcp?: boolean;
 }) {
   const average = computeNormalizedAverage(episode.reviews);
   const [imageFailed, setImageFailed] = useState(false);
 
+  const targetWidth = size === 'mini' ? 240 : size === 'detail' || size === 'hero' ? 720 : 480;
   const thumbnailUrl =
     (episode.thumbnailStatus === 'uploaded' || episode.thumbnailStatus === 'manual') &&
     episode.thumbnailUrl &&
     !imageFailed
-      ? episode.thumbnailUrl
+      ? optimizeCloudinaryUrl(episode.thumbnailUrl, targetWidth)
       : null;
 
   if (size === 'mini') {
@@ -1741,6 +1785,8 @@ function EpisodePoster({
               src={thumbnailUrl}
               alt={`Family Guy — ${episode.title}`}
               className="w-full h-full object-cover"
+              loading="lazy"
+              decoding="async"
               onError={() => setImageFailed(true)}
             />
           ) : (
@@ -1790,7 +1836,9 @@ function EpisodePoster({
               src={thumbnailUrl}
               alt={`Family Guy — ${episode.title}`}
               className="w-full h-full object-cover"
-              loading={size === 'detail' ? 'eager' : 'lazy'}
+              loading={priority || size === 'detail' ? 'eager' : 'lazy'}
+              fetchPriority={isLcp || size === 'detail' ? 'high' : undefined}
+              decoding="async"
               onError={() => setImageFailed(true)}
             />
           ) : (

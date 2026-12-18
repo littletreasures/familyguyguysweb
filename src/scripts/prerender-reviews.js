@@ -19,6 +19,7 @@ import { validateAudioUrlShape } from '../build/validate-audio.js';
 import { buildEpisodeSlug } from '../build/episode-slug.js';
 import { assembleReviewsIndexHtml } from '../build/reviews-index-html.js';
 import { buildSitemapXml } from '../build/sitemap.js';
+import { buildRouteAssetsMap } from '../build/vite-manifest.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,6 +49,15 @@ export async function runPrerender({ mode = process.env.PRERENDER_DATA_MODE } = 
   }
 
   const templateHtml = fs.readFileSync(baseHtmlPath, 'utf8');
+  let routeAssetsMap = {};
+  const manifestPath = path.resolve(distDir, '.vite/manifest.json');
+  if (fs.existsSync(manifestPath)) {
+    try {
+      routeAssetsMap = buildRouteAssetsMap(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
+    } catch {
+      routeAssetsMap = {};
+    }
+  }
   console.log(`[prerender] Starting static review prerender (mode=${mode})...`);
 
   const { episodes, transcripts, cohosts } = await loadEpisodeData({ mode });
@@ -172,6 +182,7 @@ ${publishedRoutes.join('\n')}
       bodyMarkup,
       _episodeId: episode.id,
       isFixture,
+      routeAssets: routeAssetsMap.prerenderedReview || null,
     });
 
     // Production Safety Guard: Ensure no synthetic fixture phrases leak into production HTML
@@ -208,6 +219,7 @@ ${publishedRoutes.join('\n')}
     templateHtml,
     episodes,
     cohosts,
+    routeAssets: routeAssetsMap.reviews || null,
   });
 
   if (mode === 'production') {

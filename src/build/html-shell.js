@@ -3,6 +3,7 @@
  * Injects unique head metadata, Open Graph tags, Schema.org JSON-LD, and
  * places static transcript markup inside #prerendered-episode-content.
  */
+import { injectHeadAssets } from './vite-manifest.js';
 
 function escapeHtml(str) {
   if (typeof str !== 'string') return '';
@@ -21,6 +22,7 @@ export function assemblePrerenderedHtml({
   bodyMarkup,
   _episodeId,
   isFixture = false,
+  routeAssets = null,
 }) {
   let html = templateHtml;
 
@@ -83,6 +85,9 @@ export function assemblePrerenderedHtml({
 
   // Inject our customized tags right before </head>
   html = html.replace('</head>', `  ${headInjects.join('\n  ')}\n</head>`);
+  if (routeAssets) {
+    html = injectHeadAssets(html, routeAssets);
+  }
 
   // 3. Inject prerendered episode content and strip hidden sibling page DOM
   const fixtureComment = isFixture ? '<!-- __FGG_FIXTURE__ -->\n    ' : '';

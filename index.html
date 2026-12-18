@@ -1,19 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-6T0JM3RRHK"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-6T0JM3RRHK');
-  </script>
-
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Family Guy Guys — A Chronological Rewatch Podcast</title>
+  <link rel="preload" href="/fonts/HitandRun-Regular.otf" as="font" type="font/otf" crossorigin>
+  <link rel="preload" href="/fonts/Inter-v21-Variable-Latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="canonical" href="https://familyguyguys.com/">
   <meta name="description" content="Join Collin, Tyler, and Jason as they watch and review every single episode of Family Guy in chronological order. Live reaction logs, host ratings, and transcript breakdowns.">
   
@@ -49,13 +41,21 @@
   }
   </script>
 
-  <link href="https://api.fontshare.com/v2/css?f[]=neue-montreal@400,500,700&display=swap" rel="stylesheet">
-  
   <script type="module" src="/src/main.js"></script>
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" href="/favicon-192.png">
   <meta name="theme-color" content="#ff72c7">
+
+  <!-- Google tag (gtag.js) -->
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+
+    gtag('config', 'G-6T0JM3RRHK');
+  </script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-6T0JM3RRHK"></script>
 </head>
 <body>
 
@@ -65,7 +65,7 @@
       <picture>
         <source srcset="/title-300w.avif 300w, /title-600w.avif 600w" type="image/avif" sizes="(max-width: 600px) 300px, 600px">
         <source srcset="/title-300w.webp 300w, /title-600w.webp 600w" type="image/webp" sizes="(max-width: 600px) 300px, 600px">
-        <img src="/title.png" alt="Family Guy Guys" loading="eager" fetchpriority="high" width="300" height="38">
+        <img src="/title.png" alt="Family Guy Guys" loading="eager" width="300" height="38">
       </picture>
     </a>
     <ul class="nav-links">
@@ -144,7 +144,25 @@
 
       <!-- HEADERS-GAGGS CTA MODULE -->
       <section class="headers-gaggs-cta-section halftone-bg">
-        <div id="headers-gaggs-cta-container"></div>
+        <div id="headers-gaggs-cta-container">
+          <div class="headers-gaggs-cta-module">
+            <div class="headers-gaggs-cta-inner">
+              <h2 class="headers-gaggs-cta-title">THE HEADERS-GAGGS TEST</h2>
+              <p class="headers-gaggs-cta-copy">
+                A highly legitimate Myers-Briggs-style evaluation for people who have opinions about how
+                long a chicken fight should last.
+              </p>
+              <a href="/headers-gaggs" class="btn-orange headers-gaggs-cta-btn">
+                Begin the Evaluation &rarr;
+              </a>
+              <p class="headers-gaggs-glossary-bridge">
+                <a href="/glossary" class="text-link">
+                  New to the lore? Explore the Official Glossary &rarr;
+                </a>
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
 
 
@@ -156,7 +174,7 @@
             <picture>
               <source srcset="/collinhost.avif" type="image/avif">
               <source srcset="/collinhost.webp" type="image/webp">
-              <img src="/collinhost.png" alt="Collin Brown" class="host-photo" width="400" height="533" loading="lazy">
+              <img src="/collinhost.png" alt="Collin Brown" class="host-photo" width="400" height="533" loading="lazy" decoding="async">
             </picture>
             <div class="host-name">Collin Brown</div>
             <div class="host-divider"></div>
@@ -166,7 +184,7 @@
             <picture>
               <source srcset="/tylerhost.avif" type="image/avif">
               <source srcset="/tylerhost.webp" type="image/webp">
-              <img src="/tylerhost.png" alt="Tyler Simpson" class="host-photo" width="400" height="533" loading="lazy">
+              <img src="/tylerhost.png" alt="Tyler Simpson" class="host-photo" width="400" height="533" loading="lazy" decoding="async">
             </picture>
             <div class="host-name">Tyler Simpson</div>
             <div class="host-divider"></div>
@@ -176,7 +194,7 @@
             <picture>
               <source srcset="/jasonhost.avif" type="image/avif">
               <source srcset="/jasonhost.webp" type="image/webp">
-              <img src="/jasonhost.png" alt="Jason Hackett" class="host-photo" width="400" height="533" loading="lazy">
+              <img src="/jasonhost.png" alt="Jason Hackett" class="host-photo" width="400" height="533" loading="lazy" decoding="async">
             </picture>
             <div class="host-name">Jason Hackett</div>
             <div class="host-divider"></div>
@@ -194,7 +212,7 @@
               <picture>
                 <source srcset="/assets/merch-structurehead-shirt.avif" type="image/avif">
                 <source srcset="/assets/merch-structurehead-shirt.webp" type="image/webp">
-                <img src="/assets/merch-structurehead-shirt.png" alt="I'm a Real Structurehead — Men's T-Shirt mockup" class="merch-card-img merch-card-img--photo" width="400" height="400" decoding="async">
+                <img src="/assets/merch-structurehead-shirt.png" alt="I'm a Real Structurehead — Men's T-Shirt mockup" class="merch-card-img merch-card-img--photo" width="400" height="400" loading="lazy" decoding="async">
               </picture>
               <div class="merch-name">I'm a Real Structurehead — Men's T-Shirt</div>
               <div class="merch-price">$21.49</div>
@@ -203,7 +221,7 @@
               <picture>
                 <source srcset="/assets/merch-gagger-shirt.avif" type="image/avif">
                 <source srcset="/assets/merch-gagger-shirt.webp" type="image/webp">
-                <img src="/assets/merch-gagger-shirt.png" alt="This Shirt Is Made For Gaggers — Men's T-Shirt mockup" class="merch-card-img merch-card-img--photo" width="400" height="400" decoding="async">
+                <img src="/assets/merch-gagger-shirt.png" alt="This Shirt Is Made For Gaggers — Men's T-Shirt mockup" class="merch-card-img merch-card-img--photo" width="400" height="400" loading="lazy" decoding="async">
               </picture>
               <div class="merch-name">This Shirt Is Made For Gaggers — Men's T-Shirt</div>
               <div class="merch-price">$21.49</div>
@@ -212,7 +230,7 @@
               <picture>
                 <source srcset="/assets/merch-gagger-mug.avif" type="image/avif">
                 <source srcset="/assets/merch-gagger-mug.webp" type="image/webp">
-                <img src="/assets/merch-gagger-mug.png" alt="I'm A Gagger — Contrast Coffee Mug mockup" class="merch-card-img merch-card-img--photo" width="400" height="400" decoding="async">
+                <img src="/assets/merch-gagger-mug.png" alt="I'm A Gagger — Contrast Coffee Mug mockup" class="merch-card-img merch-card-img--photo" width="400" height="400" loading="lazy" decoding="async">
               </picture>
               <div class="merch-name">I'm A Gagger — Contrast Coffee Mug</div>
               <div class="merch-price">$17.49</div>
@@ -221,7 +239,7 @@
               <picture>
                 <source srcset="/assets/merch-fgg-hoodie.avif" type="image/avif">
                 <source srcset="/assets/merch-fgg-hoodie.webp" type="image/webp">
-                <img src="/assets/merch-fgg-hoodie.png" alt="Family Guy Guys Guy — Men's Hoodie mockup" class="merch-card-img merch-card-img--photo" width="400" height="400" decoding="async">
+                <img src="/assets/merch-fgg-hoodie.png" alt="Family Guy Guys Guy — Men's Hoodie mockup" class="merch-card-img merch-card-img--photo" width="400" height="400" loading="lazy" decoding="async">
               </picture>
               <div class="merch-name">Family Guy Guys Guy — Men's Hoodie</div>
               <div class="merch-price">$39.99</div>
@@ -316,7 +334,7 @@
           <picture>
             <source srcset="/tv-watching-480w.avif 480w, /tv-watching-768w.avif 768w, /tv-watching-1200w.avif 1200w" type="image/avif" sizes="(max-width: 768px) 100vw, 700px">
             <source srcset="/tv-watching-480w.webp 480w, /tv-watching-768w.webp 768w, /tv-watching-1200w.webp 1200w" type="image/webp" sizes="(max-width: 768px) 100vw, 700px">
-            <img src="/tv-watching.png" alt="Watching Family Guy Guys" width="700" height="600" loading="lazy">
+            <img src="/tv-watching.png" alt="Watching Family Guy Guys" width="700" height="600" loading="lazy" decoding="async">
           </picture>
         </div>
       </div>
@@ -398,21 +416,30 @@
           </div>
           <div class="hosts-grid guest-hosts-grid">
             <div class="host-card">
-              <img src="/hosts/jasonhost.webp" alt="Jason Hackett" class="host-photo" width="400" height="400" loading="lazy">
+              <picture>
+                <source srcset="/jasonhost.avif" type="image/avif">
+                <img src="/hosts/jasonhost.webp" alt="Jason Hackett" class="host-photo" width="400" height="400" loading="lazy" decoding="async">
+              </picture>
               <div class="host-name">Jason Hackett</div>
               <div class="guest-host-role">HOST · PRODUCER · EDITOR</div>
               <div class="host-divider"></div>
               <div class="host-bio">Jason began performing at Dallas Comedy House in 2015 and has performed at Four Day Weekend, Comedy Arena McKinney, and elsewhere in North Texas. He was a main-cast performer for nine years with Improvised Horror Movie—a long-running Dallas show with roots in Chicago’s iO tradition—and has written, performed in, and directed sketch-comedy productions. These days, having children has reduced his ability to get onstage and increased his ability to spend three hours discussing Peter Griffin.</div>
             </div>
             <div class="host-card">
-              <img src="/hosts/tylerhost.webp" alt="Tyler Simpson" class="host-photo" width="400" height="400" loading="lazy">
+              <picture>
+                <source srcset="/tylerhost.avif" type="image/avif">
+                <img src="/hosts/tylerhost.webp" alt="Tyler Simpson" class="host-photo" width="400" height="400" loading="lazy" decoding="async">
+              </picture>
               <div class="host-name">Tyler Simpson</div>
               <div class="guest-host-role">CO-HOST</div>
               <div class="host-divider"></div>
               <div class="host-bio">Tyler came up in the Dallas Comedy House orbit alongside Jason and Collin, has performed improv and stand-up, and has since moved from D.C. to Los Angeles. He remains committed to treating a Family Guy cutaway like testimony before Congress.</div>
             </div>
             <div class="host-card">
-              <img src="/hosts/collinhost.webp" alt="Collin Brown" class="host-photo" width="400" height="400" loading="lazy">
+              <picture>
+                <source srcset="/collinhost.avif" type="image/avif">
+                <img src="/hosts/collinhost.webp" alt="Collin Brown" class="host-photo" width="400" height="400" loading="lazy" decoding="async">
+              </picture>
               <div class="host-name">Collin Brown</div>
               <div class="guest-host-role">CO-HOST</div>
               <div class="host-divider"></div>
@@ -469,22 +496,38 @@
           </div>
           <div class="guest-cards-grid">
             <div class="guest-past-card">
-              <img src="/guests/danny.png" alt="Danny Neely" class="guest-portrait" width="300" height="300" loading="lazy">
+              <picture>
+                <source srcset="/guests/danny.avif" type="image/avif">
+                <source srcset="/guests/danny.webp" type="image/webp">
+                <img src="/guests/danny.png" alt="Danny Neely" class="guest-portrait" width="300" height="300" loading="lazy" decoding="async">
+              </picture>
               <div class="guest-card-name">Danny Neely</div>
               <div class="guest-card-cred">Co-founder, Comedy for the Internet</div>
             </div>
             <div class="guest-past-card">
-              <img src="/guests/sallie.png" alt="Sallie Bowen" class="guest-portrait" width="300" height="300" loading="lazy">
+              <picture>
+                <source srcset="/guests/sallie.avif" type="image/avif">
+                <source srcset="/guests/sallie.webp" type="image/webp">
+                <img src="/guests/sallie.png" alt="Sallie Bowen" class="guest-portrait" width="300" height="300" loading="lazy" decoding="async">
+              </picture>
               <div class="guest-card-name">Sallie Bowen</div>
               <div class="guest-card-cred">Performer, <em>Animal Facts</em> / Comedy for the Internet</div>
             </div>
             <div class="guest-past-card">
-              <img src="/guests/christian.png" alt="Christian Hughes" class="guest-portrait" width="300" height="300" loading="lazy">
+              <picture>
+                <source srcset="/guests/christian.avif" type="image/avif">
+                <source srcset="/guests/christian.webp" type="image/webp">
+                <img src="/guests/christian.png" alt="Christian Hughes" class="guest-portrait" width="300" height="300" loading="lazy" decoding="async">
+              </picture>
               <div class="guest-card-name">Christian Hughes</div>
               <div class="guest-card-cred">Austin-based stand-up and sketch comedian</div>
             </div>
             <div class="guest-past-card">
-              <img src="/guests/tim.png" alt="Tim Brewer" class="guest-portrait" width="300" height="300" loading="lazy">
+              <picture>
+                <source srcset="/guests/tim.avif" type="image/avif">
+                <source srcset="/guests/tim.webp" type="image/webp">
+                <img src="/guests/tim.png" alt="Tim Brewer" class="guest-portrait" width="300" height="300" loading="lazy" decoding="async">
+              </picture>
               <div class="guest-card-name">Tim Brewer</div>
               <div class="guest-card-cred">Austin-based improviser</div>
             </div>

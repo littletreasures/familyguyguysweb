@@ -7,6 +7,7 @@ import { formatSeconds } from './format-time.js';
 import { resolveEpisodeImage } from './build-page-metadata.js';
 import { validateAudioUrlShape } from './validate-audio.js';
 import { deriveRssEmbed } from './rss-embed.js';
+import { optimizeCloudinaryUrl } from './cloudinary-url.js';
 
 const DEFAULT_COHOSTS = [
   { id: '01201e1a-dafd-424a-b596-ff9ece65f1aa', name: 'Jason Hackett', role: 'Host' },
@@ -114,9 +115,7 @@ export function renderEdgeEpisodeBodyHtml({ episode, transcript = null, cohosts 
       const terminology = rev?.rating_terminology || rev?.ratingTerminology || 'Quahogs';
       const rawRating = rev?.rating;
       const ratingVal =
-        rawRating !== null && rawRating !== undefined
-          ? (Number(rawRating) / 5) * scaleMax
-          : null;
+        rawRating !== null && rawRating !== undefined ? (Number(rawRating) / 5) * scaleMax : null;
       const pullQuote = rev?.pull_quote || rev?.pullQuote;
       const reviewText = rev?.review || 'No review yet.';
 
@@ -223,7 +222,7 @@ export function renderEdgeEpisodeBodyHtml({ episode, transcript = null, cohosts 
           ${audioHtml}
         </div>
         <div class="episode-hero-media">
-          <img src="${escapeHtml(thumbnailUrl)}" alt="${escapeHtml(episode.title)} Episode Thumbnail" class="episode-thumbnail" loading="eager" width="480" height="270">
+          <img src="${escapeHtml(optimizeCloudinaryUrl(thumbnailUrl, 720))}" alt="${escapeHtml(episode.title)} Episode Thumbnail" class="episode-thumbnail" loading="eager" fetchpriority="high" decoding="async" width="480" height="270">
         </div>
       </header>
       <section class="host-ratings-section" aria-label="Host Ratings and Reviews">

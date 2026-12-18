@@ -57,7 +57,13 @@ interface SupabaseEpisodeRow extends SitemapEpisodeInput {
 }
 
 // Precompute canonical route lookup indexes from build-time manifest
-const STATIC_HTML_ROUTES = new Set(['/episodes', '/glossary', '/headers-gaggs', '/contact', '/guest']);
+const STATIC_HTML_ROUTES = new Set([
+  '/episodes',
+  '/glossary',
+  '/headers-gaggs',
+  '/contact',
+  '/guest',
+]);
 const CANONICAL_SLUGS = new Set<string>();
 const ID_TO_CANONICAL_SLUG = new Map<string, string>();
 const CODE_TO_CANONICAL_SLUG = new Map<string, string>();
@@ -141,6 +147,20 @@ function makeRedirect(location: string, status = 301): Response {
       'Cache-Control': 'public, max-age=300',
     },
   });
+}
+
+async function fetchRouteAssetsMap(request: Request, env: Env): Promise<Record<string, any>> {
+  try {
+    const res = await env.ASSETS.fetch(
+      new Request(new URL('/_route-assets.json', request.url).toString(), { method: 'GET' })
+    );
+    if (res && res.ok) {
+      return (await res.json()) as Record<string, any>;
+    }
+  } catch {
+    // Graceful fallback when _route-assets.json is absent (e.g. unit tests)
+  }
+  return {};
 }
 
 async function fetchSpaShell(request: Request, env: Env, status: number, robotsTag?: string) {
@@ -243,21 +263,23 @@ async function renderLiveEpisodeResponse(
   }
 
   const encodedId = encodeURIComponent(episode.id);
-  const [reviewsData, cohostsData, transcriptsData, baseShellRes] = await Promise.all([
-    fetchSupabaseJson<Array<Record<string, unknown>>>(
-      creds,
-      `reviews?select=episode_id,cohost_id,rating,review,pull_quote,draft_source,updated_at,rating_terminology,rating_scale_max&episode_id=eq.${encodedId}`
-    ),
-    fetchSupabaseJson<Array<Record<string, unknown>>>(
-      creds,
-      'cohosts?select=id,name,role,bio,accent'
-    ),
-    fetchSupabaseJson<Array<Record<string, unknown>>>(
-      creds,
-      `episode_transcripts?select=episode_id,status,published_at,seo_description,word_count,intro,sections,plain_text&episode_id=eq.${encodedId}&status=eq.published&not.published_at=is.null&limit=1`
-    ),
-    env.ASSETS.fetch(new Request(new URL('/', request.url).toString(), { method: 'GET' })),
-  ]);
+  const [reviewsData, cohostsData, transcriptsData, baseShellRes, routeAssetsMap] =
+    await Promise.all([
+      fetchSupabaseJson<Array<Record<string, unknown>>>(
+        creds,
+        `reviews?select=episode_id,cohost_id,rating,review,pull_quote,draft_source,updated_at,rating_terminology,rating_scale_max&episode_id=eq.${encodedId}`
+      ),
+      fetchSupabaseJson<Array<Record<string, unknown>>>(
+        creds,
+        'cohosts?select=id,name,role,bio,accent'
+      ),
+      fetchSupabaseJson<Array<Record<string, unknown>>>(
+        creds,
+        `episode_transcripts?select=episode_id,status,published_at,seo_description,word_count,intro,sections,plain_text&episode_id=eq.${encodedId}&status=eq.published&not.published_at=is.null&limit=1`
+      ),
+      env.ASSETS.fetch(new Request(new URL('/', request.url).toString(), { method: 'GET' })),
+      fetchRouteAssetsMap(request, env),
+    ]);
 
   const templateHtml = await baseShellRes.text();
   const transcript =
@@ -288,13 +310,14 @@ async function renderLiveEpisodeResponse(
     bodyMarkup,
     _episodeId: episode.id,
     isFixture: false,
+    routeAssets: routeAssetsMap.prerenderedReview || null,
   });
 
   const response = new Response(request.method === 'HEAD' ? null : finalHtml, {
     status: 200,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      'Cache-Control': 'public, max-age=60, s-maxage=300',
+      'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
     },
   });
 
@@ -319,25 +342,27 @@ async function handleReviewsIndexRequest(
 
   const creds = getSupabaseCredentials(env);
   if (creds) {
-    const [cohosts, episodes, reviews, configRows, baseShellRes] = await Promise.all([
-      fetchSupabaseJson<Array<Record<string, unknown>>>(
-        creds,
-        'cohosts?select=id,name,role,bio,accent'
-      ),
-      fetchSupabaseJson<SupabaseEpisodeRow[]>(
-        creds,
-        'episodes?select=id,season,episode_number,title,air_date,runtime,imdb_rating,summary,cast,guest_stars,writers,director,facts,watch_status,podcast_url,youtube_url,transcript_notes,thumbnail_public_id,thumbnail_url,thumbnail_status,thumbnail_error'
-      ),
-      fetchSupabaseJson<Array<Record<string, unknown>>>(
-        creds,
-        'reviews?select=episode_id,cohost_id,rating,review,pull_quote,draft_source,updated_at,rating_terminology,rating_scale_max'
-      ),
-      fetchSupabaseJson<Array<Record<string, unknown>>>(
-        creds,
-        'config?select=rating_label,rating_max,show_name,subtitle&limit=1'
-      ),
-      env.ASSETS.fetch(new Request(new URL('/', request.url).toString(), { method: 'GET' })),
-    ]);
+    const [cohosts, episodes, reviews, configRows, baseShellRes, routeAssetsMap] =
+      await Promise.all([
+        fetchSupabaseJson<Array<Record<string, unknown>>>(
+          creds,
+          'cohosts?select=id,name,role,bio,accent'
+        ),
+        fetchSupabaseJson<SupabaseEpisodeRow[]>(
+          creds,
+          'episodes?select=id,season,episode_number,title,air_date,runtime,imdb_rating,summary,cast,guest_stars,writers,director,facts,watch_status,podcast_url,youtube_url,transcript_notes,thumbnail_public_id,thumbnail_url,thumbnail_status,thumbnail_error'
+        ),
+        fetchSupabaseJson<Array<Record<string, unknown>>>(
+          creds,
+          'reviews?select=episode_id,cohost_id,rating,review,pull_quote,draft_source,updated_at,rating_terminology,rating_scale_max'
+        ),
+        fetchSupabaseJson<Array<Record<string, unknown>>>(
+          creds,
+          'config?select=rating_label,rating_max,show_name,subtitle&limit=1'
+        ),
+        env.ASSETS.fetch(new Request(new URL('/', request.url).toString(), { method: 'GET' })),
+        fetchRouteAssetsMap(request, env),
+      ]);
 
     if (
       Array.isArray(episodes) &&
@@ -352,13 +377,14 @@ async function handleReviewsIndexRequest(
         reviews,
         cohosts: Array.isArray(cohosts) ? cohosts : [],
         config: Array.isArray(configRows) && configRows[0] ? configRows[0] : null,
+        routeAssets: routeAssetsMap.reviews || null,
       });
 
       const response = new Response(request.method === 'HEAD' ? null : html, {
         status: 200,
         headers: {
           'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'public, max-age=60, s-maxage=300',
+          'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=600',
         },
       });
 
@@ -433,7 +459,9 @@ async function handleReviewsRequest(
 
   const parsedCode = parseEpisodeCodeFromSlug(normalizedSegment);
   if (parsedCode) {
-    const mappedByCode = CODE_TO_CANONICAL_SLUG.get(`${parsedCode.season}:${parsedCode.episodeNumber}`);
+    const mappedByCode = CODE_TO_CANONICAL_SLUG.get(
+      `${parsedCode.season}:${parsedCode.episodeNumber}`
+    );
     if (mappedByCode) {
       return makeRedirect(`${SITE_ORIGIN}/reviews/${mappedByCode}${url.search}`, 301);
     }
@@ -446,7 +474,11 @@ async function handleReviewsRequest(
     if (liveEpisode) {
       if (!liveEpisode.watch_status || liveEpisode.watch_status === 'published') {
         const canonicalSlug = buildEpisodeSlug(liveEpisode);
-        if (normalizedSegment !== canonicalSlug || hasTrailingSlash || decodedSegment !== normalizedSegment) {
+        if (
+          normalizedSegment !== canonicalSlug ||
+          hasTrailingSlash ||
+          decodedSegment !== normalizedSegment
+        ) {
           return makeRedirect(`${SITE_ORIGIN}/reviews/${canonicalSlug}${url.search}`, 301);
         }
         return renderLiveEpisodeResponse(request, env, creds, liveEpisode, ctx);
@@ -472,7 +504,11 @@ export default {
       return makeRedirect(`${SITE_ORIGIN}${url.pathname}${url.search}`, 301);
     }
 
-    if (url.pathname === '/_spa-shell.html' || url.pathname === '/_spa-shell') {
+    if (
+      url.pathname === '/_spa-shell.html' ||
+      url.pathname === '/_spa-shell' ||
+      url.pathname === '/_route-assets.json'
+    ) {
       return fetchSpaShell(request, env, 404, 'noindex');
     }
 

@@ -24,7 +24,7 @@
   max-width: 1040px;
   margin: 0 auto;
   padding: 2rem 1.5rem 5rem;
-  font-family: var(--font-sans, 'Neue Montreal', 'Helvetica Neue', sans-serif);
+  font-family: var(--font-sans, 'Inter', 'Helvetica Neue', sans-serif);
   color: var(--black, #1a1a1a);
 }
 
@@ -35,7 +35,7 @@
 }
 
 .glossary-title {
-  font-family: var(--font-display, 'Hit and Run', 'Neue Montreal', sans-serif);
+  font-family: var(--font-display, 'Hit and Run', 'Inter', sans-serif);
   font-size: clamp(2.2rem, 5vw, 3.5rem);
   font-weight: 400;
   text-transform: uppercase;
@@ -97,7 +97,7 @@
   background: #ffffff;
   border: 2px solid var(--black, #1a1a1a);
   box-shadow: 2px 2px 0px 0px var(--black, #1a1a1a);
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--black, #1a1a1a);
@@ -151,7 +151,7 @@
 }
 
 .glossary-search-label {
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.85rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -169,7 +169,7 @@
   width: 100%;
   min-height: 44px;
   padding: 0.75rem 3.25rem 0.75rem 1rem;
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 1rem;
   background: #ffffff;
   color: var(--black, #1a1a1a);
@@ -232,7 +232,7 @@
 }
 
 .glossary-search-status {
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-weight: 700;
   font-size: 0.8rem;
   color: #4a4a4a;
@@ -245,8 +245,13 @@
   margin-bottom: 3.5rem;
 }
 
+.glossary-category-section:nth-of-type(n + 2) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}
+
 .glossary-category-title {
-  font-family: var(--font-display, 'Hit and Run', 'Neue Montreal', sans-serif);
+  font-family: var(--font-display, 'Hit and Run', 'Inter', sans-serif);
   font-size: clamp(1.5rem, 3.2vw, 2rem);
   font-weight: 400;
   text-transform: uppercase;
@@ -304,7 +309,7 @@
 }
 
 .glossary-term {
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 1.2rem;
   font-weight: 700;
   color: var(--black, #1a1a1a);
@@ -324,7 +329,7 @@
   border: 1.5px solid var(--black, #1a1a1a);
   background: var(--off-white, #f5f4f0);
   color: var(--black, #1a1a1a);
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
@@ -342,7 +347,7 @@
 }
 
 .glossary-aka {
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.85rem;
   color: var(--orange-dark, #7a2b0f);
   font-weight: 700;
@@ -350,7 +355,7 @@
 }
 
 .glossary-definition {
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.95rem;
   line-height: 1.6;
   color: var(--black, #1a1a1a);
@@ -363,7 +368,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.85rem;
   font-weight: 700;
   color: var(--teal-dark, #0f3f3f);
@@ -388,7 +393,7 @@
 }
 
 .glossary-meta-label {
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -418,7 +423,7 @@
   justify-content: center;
   padding: 0.2rem 0.55rem;
   border-radius: 4px;
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -471,7 +476,7 @@
   border: 1.5px solid var(--black, #1a1a1a);
   background: #ffffff;
   color: var(--black, #1a1a1a);
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
@@ -493,7 +498,7 @@
 }
 
 .glossary-empty-message {
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 1.15rem;
   font-weight: 700;
   color: var(--black, #1a1a1a);
@@ -515,7 +520,7 @@
   border: 2px solid var(--black, #1a1a1a);
   background: var(--off-white, #f5f4f0);
   color: var(--black, #1a1a1a);
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
@@ -532,7 +537,7 @@
   min-height: 44px;
   background: var(--orange, #e8841a);
   color: var(--black, #1a1a1a);
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -574,7 +579,7 @@
 }
 
 .glossary-cta-title {
-  font-family: var(--font-display, 'Hit and Run', 'Neue Montreal', sans-serif);
+  font-family: var(--font-display, 'Hit and Run', 'Inter', sans-serif);
   font-size: clamp(1.6rem, 3.5vw, 2.4rem);
   font-weight: 400;
   text-transform: uppercase;
@@ -613,7 +618,7 @@
   border: 2px solid var(--black, #1a1a1a);
   background: #ffffff;
   color: var(--black, #1a1a1a);
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.06em;

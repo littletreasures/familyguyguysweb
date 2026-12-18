@@ -9,10 +9,10 @@ def get_fgg_theme_css() -> str:
     """Returns the CSS string matching familyguyguys.com design tokens."""
     return """
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=Special+Elite&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..900&family=Special+Elite&display=swap');
 
     :root {
-        --font-display: 'Neue Montreal', 'Helvetica Neue', -apple-system, BlinkMacSystemFont, sans-serif;
+        --font-display: 'Inter', 'Helvetica Neue', -apple-system, BlinkMacSystemFont, sans-serif;
         --font-accent: 'Special Elite', 'Courier New', monospace;
         --orange: #e8841a;
         --orange-dark: #7a2b0f;

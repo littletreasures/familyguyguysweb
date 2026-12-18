@@ -50,6 +50,6 @@
 
 | Opportunity / Diagnostic | Estimated Impact | Status | Rationale / Owner |
 | :--- | :--- | :--- | :--- |
-| **Self-Host Google & Fontshare Fonts** | ~120ms FCP saving | Intentionally Deferred | External font origins (`api.fontshare.com`, `fonts.googleapis.com`) use `preconnect`. Complete self-hosting can be staged in a future asset migration. |
+| **Self-Host Google & Fontshare Fonts** | ~120ms FCP saving | Completed | Migrated from Neue Montreal / Fontshare to self-hosted Google Fonts `Inter` variable WOFF2 (`public/fonts/Inter-v21-Variable-Latin.woff2` and italic, SIL OFL 1.1) with `index.html` preload, `font-size-adjust: from-font`, metric-matched fallback, and `public/_headers` immutable caching. |
 | **Spreadshirt Third-Party Widget Network Payload** | ~300KB transfer | Third-Party Blocked | Spreadshirt script and shop iframe are served directly by Spreadshirt CDN. Deferral minimizes initial impact. |
 | **Prerender Dynamic Route HTML** | ~200ms LCP on `/reviews` | Documented Architecture | Static prerendering of dynamic Supabase reviews routes is documented for staged framework migration. |

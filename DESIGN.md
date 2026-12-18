@@ -20,31 +20,31 @@ colors:
   glossary-blush: "#f7bfcc"
 typography:
   display:
-    fontFamily: "Hit and Run, Neue Montreal, Helvetica Neue, sans-serif"
+    fontFamily: "Hit and Run, Inter, Helvetica Neue, sans-serif"
     fontSize: "clamp(2.2rem, 5.5vw, 4rem)"
     fontWeight: 400
     lineHeight: 1.1
     letterSpacing: "0.02em"
   headline:
-    fontFamily: "Hit and Run, Neue Montreal, Helvetica Neue, sans-serif"
+    fontFamily: "Hit and Run, Inter, Helvetica Neue, sans-serif"
     fontSize: "clamp(1.5rem, 3.5vw, 2.25rem)"
     fontWeight: 400
     lineHeight: 1.2
     letterSpacing: "0.01em"
   title:
-    fontFamily: "Neue Montreal, Helvetica Neue, sans-serif"
+    fontFamily: "Inter, Helvetica Neue, sans-serif"
     fontSize: "1.25rem"
     fontWeight: 700
     lineHeight: 1.3
     letterSpacing: "-0.01em"
   body:
-    fontFamily: "Neue Montreal, Helvetica Neue, sans-serif"
+    fontFamily: "Inter, Helvetica Neue, sans-serif"
     fontSize: "0.95rem"
     fontWeight: 400
     lineHeight: 1.55
     letterSpacing: "0em"
   label:
-    fontFamily: "Neue Montreal, Helvetica Neue, sans-serif"
+    fontFamily: "Inter, Helvetica Neue, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 700
     lineHeight: 1.2
@@ -121,11 +121,11 @@ components:
 
 The *Family Guy Guys* design system marries the punch of an independent comic zine with the clean scannability of a chronological rewatch ledger. Across the main podcast hub, the React reviews ledger, the Headers-Gaggs personality test, the guest booking page, and the prerendered glossary, surfaces sit on a warm newsprint canvas overlaid with a fine halftone dot screen (`6px` grid at `0.13` opacity). Crisp `2px`–`3px` ink borders (`#1a1a1a`), hard zero-blur drop shadows, and bold `Hit and Run` page headlines turn episode logs, host ratings, and lore entries into tactile printed artifacts rather than generic podcast cards.
 
-The system's voice is tactile, irreverent, and ink-stamped. It intentionally rejects sterile SaaS minimalism and glossy dark-mode streaming clones in favor of crisp daylight paper, saturated comic-strip color blocks, and unified neobrutalist controls set in `Neue Montreal`. Three distinct host colors—Collin's deep teal, Tyler's oxblood maroon, and Jason's studio amber—anchor reviews and co-host commentary across every route while keeping primary calls to action anchored in broadcast tangerine.
+The system's voice is tactile, irreverent, and ink-stamped. It intentionally rejects sterile SaaS minimalism and glossy dark-mode streaming clones in favor of crisp daylight paper, saturated comic-strip color blocks, and unified neobrutalist controls set in `Inter`. Three distinct host colors—Collin's deep teal, Tyler's oxblood maroon, and Jason's studio amber—anchor reviews and co-host commentary across every route while keeping primary calls to action anchored in broadcast tangerine.
 
 **Key Characteristics:**
 - Warm newsprint halftone backdrop (`#f5f4f0` with `6px` dot screen) across primary landing and archive pages.
-- Hybrid two-font voice: expressive `Hit and Run` for top-level page and section display headings, paired with crisp `Neue Montreal` across all card titles, body copy, navigation, buttons, and metadata labels.
+- Hybrid two-font voice: expressive `Hit and Run` for top-level page and section display headings, paired with crisp `Inter` across all card titles, body copy, navigation, buttons, and metadata labels.
 - Unified Zine Ink (`#1a1a1a`) `2px`–`3px` borders with hard, unblurred offset drop shadows (`2px` to `6px`) that physically depress on click.
 - Host-coded color identity (`#1a6b6b`, `#5c1a1a`, `#aa6200`) and category-coded glossary cards that separate comedic lore at a glance.
 
@@ -160,21 +160,21 @@ A warm newsprint base carries saturated print-shop primaries, a cool screen-stat
 
 ## Typography
 
-**Display & Section Banner Font:** `Hit and Run` (with `'Neue Montreal', 'Helvetica Neue', sans-serif` fallback)
-**UI, Card Title, Body & Label Font:** `Neue Montreal` (with `'Helvetica Neue', sans-serif` fallback)
+**Display & Section Banner Font:** `Hit and Run` (with `'Inter', 'Helvetica Neue', sans-serif` fallback)
+**UI, Card Title, Body & Label Font:** `Inter` (self-hosted Latin variable WOFF2 in `public/fonts/Inter-v21-Variable-Latin.woff2` + italic, SIL OFL 1.1; `'Inter Fallback', 'Helvetica Neue', sans-serif` fallback)
 
-**Character:** Expressive comic poster lettering (`Hit and Run`) gives page heroes and top-level section banners immediate show personality, while `Neue Montreal` keeps card titles, episode synopses, navigation links, buttons, and dense metadata crisp and scannable across every viewport. Legacy `Homemade Apple` and `Special Elite` fonts are retired and should not be used in new or refactored UI.
+**Character:** Expressive comic poster lettering (`Hit and Run`) gives page heroes and top-level section banners immediate show personality, while `Inter` keeps card titles, episode synopses, navigation links, buttons, and dense metadata crisp and scannable across every viewport. Legacy `Homemade Apple` and `Special Elite` fonts are retired and should not be used in new or refactored UI.
 
 ### Hierarchy
 - **Display** (`400`, `clamp(2.2rem, 5.5vw, 4rem)`, `line-height: 1.1`, `letter-spacing: 0.02em`): Top-level page titles (`h1`) and hero headers in `Hit and Run`.
 - **Headline** (`400`, `clamp(1.5rem, 3.5vw, 2.25rem)`, `line-height: 1.2`, `letter-spacing: 0.01em`): Major section banners (`h2` such as `Latest Episode`, `Our Hosts`, `Official Lore`) in `Hit and Run`.
-- **Title** (`700`, `1.1rem`–`1.25rem`, `line-height: 1.3`, `letter-spacing: -0.01em`): Card titles, episode row titles, glossary terms, and host names in bold `Neue Montreal`.
-- **Body** (`400`–`500`, `0.9rem`–`1rem`, `line-height: 1.55`–`1.65`): Episode descriptions, review prose, and glossary definitions in `Neue Montreal`, constrained to readable line lengths (`55ch`–`75ch`).
-- **Label** (`700`, `0.75rem`–`0.85rem`, `letter-spacing: 0.06em`–`0.12em`, uppercase): Navigation links, button text, season/episode codes, status tags, form labels, and metadata chips in bold `Neue Montreal`.
+- **Title** (`700`, `1.1rem`–`1.25rem`, `line-height: 1.3`, `letter-spacing: -0.01em`): Card titles, episode row titles, glossary terms, and host names in bold `Inter`.
+- **Body** (`400`–`500`, `0.9rem`–`1rem`, `line-height: 1.55`–`1.65`): Episode descriptions, review prose, and glossary definitions in `Inter`, constrained to readable line lengths (`55ch`–`75ch`).
+- **Label** (`700`, `0.75rem`–`0.85rem`, `letter-spacing: 0.06em`–`0.12em`, uppercase): Navigation links, button text, season/episode codes, status tags, form labels, and metadata chips in bold `Inter`.
 
 ### Named Rules
-**The Hybrid Heading Rule.** Reserve `Hit and Run` strictly for top-level page (`h1`) and major section (`h2`) display banners. Set all card titles (`h3`), navigation items, buttons, metadata stamps, and body paragraphs in `Neue Montreal` so dense archive views stay effortless to scan.
-**The Retired Fonts Rule.** Do not introduce `Homemade Apple` or `Special Elite` in new components; migrate remaining legacy instances to `Hit and Run` (display) or `Neue Montreal` (UI/body) during route polish.
+**The Hybrid Heading Rule.** Reserve `Hit and Run` strictly for top-level page (`h1`) and major section (`h2`) display banners. Set all card titles (`h3`), navigation items, buttons, metadata stamps, and body paragraphs in `Inter` so dense archive views stay effortless to scan.
+**The Retired Fonts Rule.** Do not introduce `Homemade Apple` or `Special Elite` in new components; migrate remaining legacy instances to `Hit and Run` (display) or `Inter` (UI/body) during route polish.
 
 ## Layout
 
@@ -222,16 +222,16 @@ Form language relies on ink-outlined rectangles with restrained corner rounding,
 
 ## Components
 
-Components are tactile, print-stamped, and punchy—built with chunky `#1a1a1a` borders, high-contrast fills, `Neue Montreal` uppercase controls, and unmistakable active press feedback.
+Components are tactile, print-stamped, and punchy—built with chunky `#1a1a1a` borders, high-contrast fills, `Inter` uppercase controls, and unmistakable active press feedback.
 
 ### Buttons
 - **Shape:** Crisp rectangle (`6px` radius; `4px` for small variants) with `2px solid #1a1a1a` border and `3px 3px 0 #1a1a1a` hard offset shadow.
-- **Primary:** Broadcast Tangerine (`#e8841a`) fill, Zine Ink (`#1a1a1a`) uppercase `Neue Montreal` (`700` weight, `0.85rem`, `letter-spacing: 0.06em`), `0.65rem 1.4rem` padding; shifts to Burnt Sienna (`#7a2b0f`) fill with Paper White (`#ffffff`) text on hover.
+- **Primary:** Broadcast Tangerine (`#e8841a`) fill, Zine Ink (`#1a1a1a`) uppercase `Inter` (`700` weight, `0.85rem`, `letter-spacing: 0.06em`), `0.65rem 1.4rem` padding; shifts to Burnt Sienna (`#7a2b0f`) fill with Paper White (`#ffffff`) text on hover.
 - **Hover / Active / Focus:** Hover shifts fill to Burnt Sienna (`#7a2b0f`) with Paper White (`#ffffff`) text, lifts `translate(-1px, -1px)`, and expands shadow to `4px 4px 0 #1a1a1a`. Active depresses `translate(2px, 2px)` with `box-shadow: none`. Focus displays `2px solid #1a1a1a` (`outline-offset: 2px`).
 - **Secondary:** Paper White (`#ffffff`) fill with Zine Ink (`#1a1a1a`) text (`#f5f4f0` hover) for neutral actions, or Collin Teal (`#1a6b6b`) fill with white text (`#0f3f3f` hover) for review/secondary show actions—sharing the exact same `6px` radius, `2px` border, and `3px 3px 0 #1a1a1a` shadow mechanics.
 
 ### Chips
-- **Style:** `4px` radius (`1.5px solid #1a1a1a` border) in Screen Static Blue (`#8ecfdb`) for episode references, or `#ffffff` on colored glossary cards; `999px` pill for sticky glossary category filters; `4px` status tags in `#e2e8f0` (Backlog), `#a7f3d0` (Watched), `#c084fc` (Recorded), and `#fbbf24` (Published), all set in bold `Neue Montreal`.
+- **Style:** `4px` radius (`1.5px solid #1a1a1a` border) in Screen Static Blue (`#8ecfdb`) for episode references, or `#ffffff` on colored glossary cards; `999px` pill for sticky glossary category filters; `4px` status tags in `#e2e8f0` (Backlog), `#a7f3d0` (Watched), `#c084fc` (Recorded), and `#fbbf24` (Published), all set in bold `Inter`.
 - **State:** Interactive chips carry `1.5px 1.5px 0 #1a1a1a` shadow, shifting to Broadcast Tangerine (`#e8841a`) with white text or `#1a1a1a` inversion and `2.5px 2.5px 0 #1a1a1a` shadow on hover.
 
 ### Cards / Containers
@@ -242,21 +242,21 @@ Components are tactile, print-stamped, and punchy—built with chunky `#1a1a1a` 
 - **Internal Padding:** `1.25rem` (`20px`) on grid cards; `1.75rem`–`2.5rem` (`28px`–`40px`) on hero and feature containers.
 
 ### Inputs / Fields
-- **Style:** Paper White (`#ffffff`) background, `2px solid #1a1a1a` border, `6px`–`8px` radius, `2px 2px 0 #1a1a1a` or `3px 3px 0 #1a1a1a` ink shadow, `0.75rem 1rem` padding, `Neue Montreal` (`0.875rem`–`1rem`).
+- **Style:** Paper White (`#ffffff`) background, `2px solid #1a1a1a` border, `6px`–`8px` radius, `2px 2px 0 #1a1a1a` or `3px 3px 0 #1a1a1a` ink shadow, `0.75rem 1rem` padding, `Inter` (`0.875rem`–`1rem`).
 - **Focus:** Shifts shadow to `4px 4px 0 #1a1a1a`, highlights border/outline in Broadcast Tangerine (`#e8841a`) or `#1a1a1a` (`outline-offset: 2px`), and tints range sliders in Studio Pink (`#ff72c7`).
 
 ### Navigation
-- **Style & States:** Fixed `60px` top bar (`#f5f4f0`, `border-bottom: 2px solid #1a1a1a`) with wordmark logo left, uppercase `Neue Montreal` `700` links center (`4px` radius, `2px` transparent border shifting to `#e8841a` on hover; solid `#1a1a1a` fill with `#f5f4f0` text when `.active`), and `Listen Now` CTA right. Below `768px`, desktop links and CTA hide in favor of a `44px × 44px` hamburger toggle opening a full-width stacked `.mobile-nav` drawer (`min-height: 44px` per link).
+- **Style & States:** Fixed `60px` top bar (`#f5f4f0`, `border-bottom: 2px solid #1a1a1a`) with wordmark logo left, uppercase `Inter` `700` links center (`4px` radius, `2px` transparent border shifting to `#e8841a` on hover; solid `#1a1a1a` fill with `#f5f4f0` text when `.active`), and `Listen Now` CTA right. Below `768px`, desktop links and CTA hide in favor of a `44px × 44px` hamburger toggle opening a full-width stacked `.mobile-nav` drawer (`min-height: 44px` per link).
 
 ### Signature Component: Host Profile Triad & Persistent Audio Dock
-- **Host Profile Triad (`.hosts-grid`):** Three flush edge-to-edge vertical color columns—Collin (`#1a6b6b`), Tyler (`#5c1a1a`), and Jason (`#aa6200`)—with `3:4` top-aligned host portraits, bold uppercase `Neue Montreal` names, subtle `rgba(255, 255, 255, 0.4)` hairline dividers, and a `Hit and Run` section banner.
-- **Persistent Audio Dock (`.audio-player-container`):** Fixed `80px` bottom bar (`#f5f4f0`, `border-top: 3px solid #1a1a1a`, `0 -4px 20px rgba(0, 0, 0, 0.08)`) housing circular (`50%`) `38px` transport controls, a pill progress bar (`border: 2px solid #1a1a1a`, `#e8841a` fill), and a `Neue Montreal` playback-rate selector.
+- **Host Profile Triad (`.hosts-grid`):** Three flush edge-to-edge vertical color columns—Collin (`#1a6b6b`), Tyler (`#5c1a1a`), and Jason (`#aa6200`)—with `3:4` top-aligned host portraits, bold uppercase `Inter` names, subtle `rgba(255, 255, 255, 0.4)` hairline dividers, and a `Hit and Run` section banner.
+- **Persistent Audio Dock (`.audio-player-container`):** Fixed `80px` bottom bar (`#f5f4f0`, `border-top: 3px solid #1a1a1a`, `0 -4px 20px rgba(0, 0, 0, 0.08)`) housing circular (`50%`) `38px` transport controls, a pill progress bar (`border: 2px solid #1a1a1a`, `#e8841a` fill), and a `Inter` playback-rate selector.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** use `Hit and Run` exclusively for top-level page (`h1`) and major section (`h2`) display banners, and `Neue Montreal` for all card titles, body copy, buttons, navigation, and labels.
-- **Do** use the unified Glossary-style primary button (`#e8841a` fill, `6px` radius, `2px solid #1a1a1a` border, `3px 3px 0 #1a1a1a` shadow, `Neue Montreal` uppercase) across all primary interactive actions.
+- **Do** use `Hit and Run` exclusively for top-level page (`h1`) and major section (`h2`) display banners, and `Inter` for all card titles, body copy, buttons, navigation, and labels.
+- **Do** use the unified Glossary-style primary button (`#e8841a` fill, `6px` radius, `2px solid #1a1a1a` border, `3px 3px 0 #1a1a1a` shadow, `Inter` uppercase) across all primary interactive actions.
 - **Do** standardize all ink borders, shadows, and dark text on `#1a1a1a` and all pink accents on `#ff72c7`.
 - **Do** anchor layouts to the `640px` / `768px` / `1024px` breakpoints and `800px` / `960px` container widths, while enforcing `prefers-reduced-motion: reduce` and `>= 44px` mobile touch targets.
 

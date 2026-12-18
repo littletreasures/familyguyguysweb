@@ -1,3 +1,5 @@
+export { optimizeCloudinaryUrl } from '../../build/cloudinary-url.js';
+
 export type WatchStatus = 'backlog' | 'watched' | 'recorded' | 'published';
 
 export type CatalogSortOrder = 'newest' | 'oldest';

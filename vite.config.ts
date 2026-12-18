@@ -65,6 +65,18 @@ export default defineConfig({
   build: {
     outDir: "dist",
     emptyOutDir: true,
-  }
+    manifest: true,
+    rollupOptions: {
+      input: {
+        main: path.resolve(__dirname, "index.html"),
+        "style-home": path.resolve(__dirname, "src/styles/home.css"),
+        "style-episodes": path.resolve(__dirname, "src/styles/episodes.css"),
+        "style-contact": path.resolve(__dirname, "src/styles/contact.css"),
+        "style-guest": path.resolve(__dirname, "src/styles/guest.css"),
+        "style-headers-gaggs": path.resolve(__dirname, "src/styles/headers-gaggs.css"),
+        "style-prerendered-review": path.resolve(__dirname, "src/styles/prerendered-review.css"),
+      },
+    },
+  },
 });
 
