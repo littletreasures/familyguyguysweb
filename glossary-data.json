@@ -99,6 +99,14 @@
         {
           "season": 2,
           "episode": 12
+        },
+        {
+          "season": 2,
+          "episode": 13
+        },
+        {
+          "season": 2,
+          "episode": 14
         }
       ]
     },
@@ -173,6 +181,14 @@
         {
           "season": 2,
           "episode": 12
+        },
+        {
+          "season": 2,
+          "episode": 13
+        },
+        {
+          "season": 2,
+          "episode": 14
         }
       ]
     },
@@ -196,6 +212,10 @@
         {
           "season": 2,
           "episode": 12
+        },
+        {
+          "season": 2,
+          "episode": 14
         }
       ]
     },
@@ -272,6 +292,10 @@
           "season": 2,
           "episode": 12,
           "note": "needle finally moves"
+        },
+        {
+          "season": 2,
+          "episode": 13
         }
       ]
     },
@@ -396,6 +420,10 @@
           "season": 2,
           "episode": 11,
           "note": "NYC trip Two Big Oofs"
+        },
+        {
+          "season": 2,
+          "episode": 14
         }
       ]
     },
@@ -474,6 +502,10 @@
           "season": 2,
           "episode": 12,
           "note": "narrowly missed spooning"
+        },
+        {
+          "season": 2,
+          "episode": 14
         }
       ]
     },
@@ -521,6 +553,10 @@
           "season": 2,
           "episode": 12,
           "note": "Creep Cam and cat-induced Dick Cam"
+        },
+        {
+          "season": 2,
+          "episode": 14
         }
       ]
     },
@@ -638,6 +674,10 @@
         {
           "season": 2,
           "episode": 10
+        },
+        {
+          "season": 2,
+          "episode": 13
         }
       ]
     },
@@ -698,6 +738,10 @@
         {
           "season": 2,
           "episode": 12
+        },
+        {
+          "season": 2,
+          "episode": 13
         }
       ]
     },
@@ -765,6 +809,10 @@
         {
           "season": 2,
           "episode": 12
+        },
+        {
+          "season": 2,
+          "episode": 13
         }
       ]
     },
@@ -793,6 +841,10 @@
           "season": 2,
           "episode": 12,
           "note": "first Gagger's Silver"
+        },
+        {
+          "season": 2,
+          "episode": 13
         }
       ],
       "aka": "Gagger's Silver / Gagger's Goof Off"
@@ -1007,6 +1059,14 @@
         {
           "season": 2,
           "episode": 12
+        },
+        {
+          "season": 2,
+          "episode": 13
+        },
+        {
+          "season": 2,
+          "episode": 14
         }
       ]
     },
@@ -1092,6 +1152,56 @@
           "episode": 11,
           "timestamp": "49:02",
           "note": "44 mentions; used as Tyler's rating unit"
+        },
+        {
+          "season": 2,
+          "episode": 13,
+          "timestamp": "20:57.259"
+        }
+      ]
+    },
+    {
+      "id": "angela",
+      "term": "Angela",
+      "aka": "Community Spotlight",
+      "category": "Host Aliases & Meta-Lore",
+      "definition": "In the show's lore, Angela is the lone recurring fan and commenter. She started out angry at the hosts before warming up to their teasing, and she advised them that Family Guy picks up in Season 4.",
+      "origin": {
+        "season": 2,
+        "episode": 13,
+        "timestamp": "02:25:09",
+        "note": "Introduced during a brief 'Community Spotlight' check-in at the end of S2E13."
+      },
+      "references": [
+        {
+          "season": 2,
+          "episode": 13,
+          "timestamp": "02:25:09",
+          "note": "Introduced during a brief 'Community Spotlight' check-in at the end of S2E13."
+        },
+        {
+          "season": 2,
+          "episode": 14
+        }
+      ]
+    },
+    {
+      "id": "the-zyn-zone",
+      "term": "The Zyn Zone",
+      "category": "Host Personas, Inside Jokes & Production Slang",
+      "definition": "The state Tyler hits late in an episode when he is wired on caffeine and nicotine after multiple Zyns. During the wrap-up, his commentary gets more and more unhinged and goes off on tangents.",
+      "origin": {
+        "season": 2,
+        "episode": 13,
+        "timestamp": "02:33:10",
+        "note": "Explicitly nominated for the official glossary by Jason during the S2E13 ratings."
+      },
+      "references": [
+        {
+          "season": 2,
+          "episode": 13,
+          "timestamp": "02:33:10",
+          "note": "Explicitly nominated for the official glossary by Jason during the S2E13 ratings."
         }
       ]
     }
