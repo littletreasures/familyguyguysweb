@@ -16,11 +16,8 @@ import { buildEpisodeJsonLd } from '../build/build-jsonld.js';
 import { RenderEpisodeReviewPage } from '../build/render-transcript-component.js';
 import { assemblePrerenderedHtml } from '../build/html-shell.js';
 import { validateAudioUrlShape } from '../build/validate-audio.js';
-import {
-  buildEpisodeSlug,
-  buildEpisodeCanonicalPath,
-  formatEpisodeCodeDisplay,
-} from '../build/episode-slug.js';
+import { buildEpisodeSlug } from '../build/episode-slug.js';
+import { assembleReviewsIndexHtml } from '../build/reviews-index-html.js';
 import { buildSitemapXml } from '../build/sitemap.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -197,7 +194,7 @@ ${publishedRoutes.join('\n')}
     generatedCount++;
   }
 
-  // Generate static crawlable /reviews index page (replaced by React on hydration)
+  // Generate static crawlable /reviews index page with embedded bootstrap payload (replaced by React on hydration)
   const publishedEpisodes = episodes
     .filter((ep) => !ep.watch_status || ep.watch_status === 'published')
     .slice()
@@ -207,63 +204,20 @@ ${publishedRoutes.join('\n')}
         (b.episode_number || b.episodeNumber || 0) - (a.episode_number || a.episodeNumber || 0)
     );
 
-  const escapeText = (value) =>
-    String(value ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  const reviewsIndexHtml = assembleReviewsIndexHtml({
+    templateHtml,
+    episodes,
+    cohosts,
+  });
 
-  const catalogItemsHtml = publishedEpisodes
-    .map((ep) => {
-      const code = formatEpisodeCodeDisplay(ep.season, ep.episode_number ?? ep.episodeNumber);
-      const href = buildEpisodeCanonicalPath(ep);
-      const titleText = escapeText(ep.title || 'Untitled Episode');
-      const summaryText = ep.summary ? `<p>${escapeText(ep.summary)}</p>` : '';
-      return `          <li><a href="${escapeText(href)}">${escapeText(code)}: ${titleText}</a>${summaryText}</li>`;
-    })
-    .join('\n');
-
-  const reviewsDesc =
-    'Episode reviews, host ratings, and full spoken podcast transcripts for every Family Guy episode reviewed by Collin, Tyler, and Jason.';
-  const reviewsStaticMarkup = `<div id="review-app">
-        <section class="static-reviews-index" style="max-width:960px;margin:0 auto;padding:2rem 1rem;">
-          <h1>Family Guy Guys Episode Reviews &amp; Transcripts</h1>
-          <p>Browse chronological reviews, host ratings, and transcripts for every reviewed episode of Family Guy.</p>
-          <ul>
-${catalogItemsHtml}
-          </ul>
-        </section>
-      </div>`;
-
-  let reviewsIndexHtml = templateHtml
-    .replace(/<title>[\s\S]*?<\/title>/i, '<title>Episode Reviews — Family Guy Guys Podcast</title>')
-    .replace(
-      /<meta name="description"[^>]*>/gi,
-      `<meta name="description" content="${reviewsDesc}">`
-    )
-    .replace(/<link rel="canonical"[^>]*>/gi, '')
-    .replace(/<meta property="og:title"[^>]*>/gi, '<meta property="og:title" content="Episode Reviews — Family Guy Guys Podcast">')
-    .replace(/<meta property="og:description"[^>]*>/gi, `<meta property="og:description" content="${reviewsDesc}">`)
-    .replace(/<meta property="og:url"[^>]*>/gi, '<meta property="og:url" content="https://familyguyguys.com/reviews">')
-    .replace(/<meta property="twitter:title"[^>]*>/gi, '<meta property="twitter:title" content="Episode Reviews — Family Guy Guys Podcast">')
-    .replace(/<meta property="twitter:description"[^>]*>/gi, `<meta property="twitter:description" content="${reviewsDesc}">`)
-    .replace(/<meta property="twitter:url"[^>]*>/gi, '<meta property="twitter:url" content="https://familyguyguys.com/reviews">')
-    .replace('</head>', '  <link rel="canonical" href="https://familyguyguys.com/reviews">\n</head>')
-    .replace('id="nav-home" class="active"', 'id="nav-home"')
-    .replace('id="nav-reviews"', 'id="nav-reviews" class="active"');
-
-  if (/<main\b[^>]*>[\s\S]*?<\/main>/i.test(reviewsIndexHtml)) {
-    reviewsIndexHtml = reviewsIndexHtml.replace(
-      /<main\b[^>]*>[\s\S]*?<\/main>/i,
-      `<main>\n  <div class="page active" id="page-reviews" style="display:block;">\n    <div class="page-content halftone-bg" style="min-height:100vh;">\n      ${reviewsStaticMarkup}\n    </div>\n  </div>\n  </main>`
-    );
-  } else {
-    reviewsIndexHtml = reviewsIndexHtml
-      .replace('id="page-home" class="page active"', 'id="page-home" class="page" style="display:none;"')
-      .replace('id="page-reviews" class="page"', 'id="page-reviews" class="page active" style="display:block;"')
-      .replace('<div id="review-app"></div>', reviewsStaticMarkup);
+  if (mode === 'production') {
+    for (const marker of SYNTHETIC_FIXTURE_MARKERS) {
+      if (reviewsIndexHtml.includes(marker)) {
+        throw new Error(
+          `[prerender] FATAL: Production /reviews index artifact contains synthetic fixture marker "${marker}". Aborting production build.`
+        );
+      }
+    }
   }
 
   const reviewsIndexDir = path.resolve(distDir, 'reviews');

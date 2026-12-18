@@ -386,4 +386,105 @@ describe('Cloudflare Worker SEO & Routing Handler', () => {
     expect(res.status).toBe(404);
     expect(res.headers.get('X-Robots-Tag')).toBe('noindex');
   });
+
+  it('edge-renders /reviews with CollectionPage JSON-LD and bootstrap data when Supabase is configured', async () => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/rest/v1/episodes?')) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: 's02e14',
+              season: 2,
+              episode_number: 14,
+              title: "Let's Go to the Hop",
+              summary: 'Toad licking hits Quahog High.',
+              watch_status: 'published',
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/rest/v1/reviews?')) {
+        return new Response(
+          JSON.stringify([
+            {
+              episode_id: 's02e14',
+              cohost_id: '01201e1a-dafd-424a-b596-ff9ece65f1aa',
+              rating: 4,
+              review: 'Great musical numbers.',
+            },
+          ]),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/rest/v1/cohosts?')) {
+        return new Response(
+          JSON.stringify([{ id: '01201e1a-dafd-424a-b596-ff9ece65f1aa', name: 'Jason Hackett' }]),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/rest/v1/config?')) {
+        return new Response(
+          JSON.stringify([{ rating_label: 'Quahogs', rating_max: 5, show_name: 'Family Guy Guys' }]),
+          { status: 200 }
+        );
+      }
+      return new Response('[]', { status: 200 });
+    }) as unknown as typeof fetch;
+
+    const { env } = createMockEnv({
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_ANON_KEY: 'public-anon-key',
+    });
+
+    const res = await worker.fetch(new Request('https://familyguyguys.com/reviews'), env);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Content-Type')).toContain('text/html');
+    const html = await res.text();
+    expect(html).toContain('<h1>Family Guy Guys Episode Reviews &amp; Transcripts</h1>');
+    expect(html).toContain('href="/reviews/s02e14-lets-go-to-the-hop"');
+    expect(html).toContain('"@type": "CollectionPage"');
+    expect(html).toContain('"@type": "ItemList"');
+    expect(html).toContain('id="__FGG_REVIEWS_DATA__"');
+  });
+
+  it('falls back to static ASSETS /reviews when Supabase is unavailable', async () => {
+    globalThis.fetch = vi.fn(async () => new Response('error', { status: 500 })) as unknown as typeof fetch;
+
+    const { env, assetsFetch } = createMockEnv({
+      SUPABASE_URL: 'https://example.supabase.co',
+      SUPABASE_ANON_KEY: 'public-anon-key',
+    });
+
+    const res = await worker.fetch(new Request('https://familyguyguys.com/reviews'), env);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain('Asset: /reviews');
+    expect(assetsFetch).toHaveBeenCalled();
+  });
+
+  it('uses /_spa-shell.html in fetchSpaShell when present and returns 404 noindex if requested directly', async () => {
+    const assetsFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const reqUrl = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const pathname = new URL(reqUrl).pathname;
+      if (pathname === '/_spa-shell.html') {
+        return new Response('<html><body><div id="page-reviews" class="page"></div></body></html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' },
+        });
+      }
+      return new Response('Not Found', { status: 404 });
+    });
+
+    const env: Env = { ASSETS: { fetch: assetsFetch } };
+
+    const seasonRes = await worker.fetch(new Request('https://familyguyguys.com/reviews/season/1'), env);
+    expect(seasonRes.status).toBe(200);
+    expect(seasonRes.headers.get('X-Robots-Tag')).toBe('noindex, follow');
+    expect(await seasonRes.text()).toContain('id="page-reviews"');
+
+    const directRes = await worker.fetch(new Request('https://familyguyguys.com/_spa-shell.html'), env);
+    expect(directRes.status).toBe(404);
+    expect(directRes.headers.get('X-Robots-Tag')).toBe('noindex');
+  });
 });

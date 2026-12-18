@@ -38,6 +38,8 @@ describe('Static Pages Prerendering Pipeline (/episodes, /headers-gaggs, /contac
           <div id="episodesList"></div>
         </div>
         <div class="page" id="page-headers-gaggs"><div id="headers-gaggs-app"></div></div>
+        <div class="page" id="page-reviews"><div id="review-app"></div></div>
+        <div class="page" id="page-prep"><div id="prep-app"></div></div>
         <div class="page" id="page-contact"><h1>Contact Us</h1></div>
         <div class="page" id="page-guest"><h1>BE OUR GUEST, UNFORTUNATELY.</h1></div>
       </main>
@@ -129,5 +131,22 @@ describe('Static Pages Prerendering Pipeline (/episodes, /headers-gaggs, /contac
     const episodesHtml = fs.readFileSync(path.join(outDir, 'episodes', 'index.html'), 'utf8');
     expect(episodesHtml).toContain('href="/reviews/s02e12-fifteen-minutes-of-shame"');
     expect(episodesHtml).toContain('href="/reviews/s1e1-death-has-a-shadow"');
+
+    // Verify clean homepage index.html has strictly 1 <h1> and strips sibling pages
+    const homeHtml = fs.readFileSync(path.join(outDir, 'index.html'), 'utf8');
+    const $home = cheerio.load(homeHtml);
+    expect($home('.page')).toHaveLength(1);
+    expect($home('#page-home').hasClass('active')).toBe(true);
+    expect($home('h1')).toHaveLength(1);
+    expect($home('h1').text().trim()).toBe('Family Guy Guys');
+
+    // Verify _spa-shell.html has noindex, follow and retains #page-reviews and #page-prep without #page-home or <h1>
+    const spaShellHtml = fs.readFileSync(path.join(outDir, '_spa-shell.html'), 'utf8');
+    const $spa = cheerio.load(spaShellHtml);
+    expect($spa('meta[name="robots"]').attr('content')).toBe('noindex, follow');
+    expect($spa('#page-home')).toHaveLength(0);
+    expect($spa('#page-reviews')).toHaveLength(1);
+    expect($spa('#page-prep')).toHaveLength(1);
+    expect($spa('h1')).toHaveLength(0);
   });
 });

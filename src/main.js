@@ -66,11 +66,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       reviewAppLoaded = true;
       const reviewAppContainer = document.getElementById('review-app');
       if (reviewAppContainer) {
-        const loadingCard = document.createElement('div');
-        loadingCard.className = 'route-loading-card';
-        loadingCard.setAttribute('role', 'status');
-        loadingCard.textContent = 'Loading Reviews Platform...';
-        reviewAppContainer.replaceChildren(loadingCard);
+        const hasPrerenderedContent = reviewAppContainer.childElementCount > 0;
+        if (!hasPrerenderedContent) {
+          const loadingCard = document.createElement('div');
+          loadingCard.className = 'route-loading-card';
+          loadingCard.setAttribute('role', 'status');
+          loadingCard.textContent = 'Loading Reviews Platform...';
+          reviewAppContainer.replaceChildren(loadingCard);
+        }
         try {
           // Dynamically import the React review application entry point
           const { mountReviews } = await import('./reviews/mount.jsx');
@@ -78,11 +81,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         } catch (err) {
           reviewAppLoaded = false;
           console.error('Failed to load reviews app:', err);
-          const errorCard = document.createElement('div');
-          errorCard.className = 'route-error-card';
-          errorCard.setAttribute('role', 'alert');
-          errorCard.textContent = 'Failed to load reviews platform. Please refresh and try again.';
-          reviewAppContainer.replaceChildren(errorCard);
+          if (!hasPrerenderedContent) {
+            const errorCard = document.createElement('div');
+            errorCard.className = 'route-error-card';
+            errorCard.setAttribute('role', 'alert');
+            errorCard.textContent = 'Failed to load reviews platform. Please refresh and try again.';
+            reviewAppContainer.replaceChildren(errorCard);
+          }
         }
       }
     }
@@ -688,14 +693,20 @@ async function loadDynamicEpisodes() {
 
   if (!latestEpisodeContainer && !episodesList) return;
 
+  const hasStaticEpisodesList = Boolean(episodesList && episodesList.childElementCount > 0);
+
   renderLoadingState(latestEpisodeContainer, true);
-  renderLoadingState(episodesList, false);
+  if (episodesList && !hasStaticEpisodesList) {
+    renderLoadingState(episodesList, false);
+  }
 
   try {
     if (!supabase) {
       const msg = 'Episodes database connection is currently unavailable.';
       renderErrorState(latestEpisodeContainer, msg, true);
-      renderErrorState(episodesList, msg, false);
+      if (!hasStaticEpisodesList) {
+        renderErrorState(episodesList, msg, false);
+      }
       return;
     }
 
@@ -714,13 +725,17 @@ async function loadDynamicEpisodes() {
         error.message || 'Unable to load latest episode.',
         true
       );
-      renderErrorState(episodesList, error.message || 'Unable to load episode feed.', false);
+      if (!hasStaticEpisodesList) {
+        renderErrorState(episodesList, error.message || 'Unable to load episode feed.', false);
+      }
       return;
     }
 
     if (!episodes || episodes.length === 0) {
       renderEmptyState(latestEpisodeContainer, true);
-      renderEmptyState(episodesList, false);
+      if (!hasStaticEpisodesList) {
+        renderEmptyState(episodesList, false);
+      }
       return;
     }
 
@@ -728,7 +743,9 @@ async function loadDynamicEpisodes() {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to reach the episode archive.';
     renderErrorState(latestEpisodeContainer, message, true);
-    renderErrorState(episodesList, message, false);
+    if (!hasStaticEpisodesList) {
+      renderErrorState(episodesList, message, false);
+    }
   }
 }
 

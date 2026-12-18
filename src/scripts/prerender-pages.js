@@ -255,11 +255,31 @@ export async function runStaticPagesPrerender({ templatePath, outDir, episodes }
     generatedPaths.push(outFilePath);
   }
 
+  // Emit clean SPA shell for Worker-served client routes (/prep/*, /reviews/season/*, /reviews/host/*, 404s)
+  const $spa = cheerio.load(templateHtml);
+  $spa('.page').not('#page-reviews, #page-prep').remove();
+  $spa('.page').removeClass('active').css('display', 'none');
+  $spa('meta[name="robots"]').remove();
+  $spa('head').append($spa('<meta>').attr('name', 'robots').attr('content', 'noindex, follow'));
+  const spaShellPath = path.resolve(resolvedOutDir, '_spa-shell.html');
+  fs.mkdirSync(resolvedOutDir, { recursive: true });
+  fs.writeFileSync(spaShellPath, $spa.html(), 'utf8');
+
+  // Strip inactive sibling pages from homepage dist/index.html so / serves strictly one <h1>
+  const $home = cheerio.load(templateHtml);
+  if ($home('#page-home').length > 0) {
+    $home('.page').removeClass('active');
+    $home('#page-home').addClass('active').css('display', 'block');
+    $home('.page').not('#page-home').remove();
+  }
+  const homePath = path.resolve(resolvedOutDir, 'index.html');
+  fs.writeFileSync(homePath, $home.html(), 'utf8');
+
   console.log(
-    `[prerender-pages] ✓ Successfully generated ${generatedPaths.length} static pages (${STATIC_PAGE_CONFIGS.map((c) => '/' + c.dirName).join(', ')})`
+    `[prerender-pages] ✓ Successfully generated ${generatedPaths.length} static pages (${STATIC_PAGE_CONFIGS.map((c) => '/' + c.dirName).join(', ')}), clean index.html, and _spa-shell.html`
   );
 
-  return { generatedPaths };
+  return { generatedPaths, homePath, spaShellPath };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

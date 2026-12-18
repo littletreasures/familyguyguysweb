@@ -4,6 +4,7 @@ function getElements() {
     playerContainer: document.getElementById('persistent-audio-player'),
     audioElement: document.getElementById('main-audio-element'),
     playBtn: document.getElementById('audio-play'),
+    tagEl: document.getElementById('audio-tag'),
     titleEl: document.getElementById('audio-title'),
     currentTimeEl: document.getElementById('audio-current-time'),
     durationEl: document.getElementById('audio-duration'),
@@ -85,7 +86,10 @@ export function initAudioPlayer() {
   closeBtn.addEventListener('click', () => {
     audioElement.pause();
     stopVisualizer();
-    if (playerContainer) playerContainer.style.display = 'none';
+    if (playerContainer) {
+      playerContainer.style.display = 'none';
+      playerContainer.hidden = true;
+    }
     if (typeof document !== 'undefined' && document.body?.classList) {
       document.body.classList.toggle('has-audio-player', false);
     }
@@ -101,12 +105,17 @@ export function initAudioPlayer() {
 }
 
 function loadEpisode(title, url, shouldPlay = true) {
-  const { playerContainer, audioElement, titleEl, playBtn } = getElements();
+  const { playerContainer, audioElement, tagEl, titleEl, currentTimeEl, durationEl, playBtn } =
+    getElements();
   if (!playerContainer || !audioElement || !titleEl || !playBtn) return;
 
   currentEpisode = { title, url };
+  if (tagEl) tagEl.textContent = 'Now Playing';
   titleEl.textContent = title;
+  if (currentTimeEl && !currentTimeEl.textContent) currentTimeEl.textContent = '0:00';
+  if (durationEl && !durationEl.textContent) durationEl.textContent = '0:00';
   audioElement.src = url;
+  playerContainer.hidden = false;
   playerContainer.style.display = 'block';
 
   if (typeof document !== 'undefined' && document.body?.classList) {

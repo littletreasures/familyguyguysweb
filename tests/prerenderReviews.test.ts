@@ -15,6 +15,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import * as cheerio from 'cheerio';
 import { loadEpisodeData, assertProductionProvenance } from '../src/build/episode-data.js';
 import { buildEpisodePageMetadata, resolveEpisodeImage } from '../src/build/build-page-metadata.js';
 import { buildEpisodeJsonLd } from '../src/build/build-jsonld.js';
@@ -848,6 +849,25 @@ describe('Phase 2 Prerendering Modules & Safety Gates', () => {
       for (const ep of fixtureEpisodes) {
         expect(reviewsIndexHtml).toContain(`href="/reviews/${buildEpisodeSlug(ep)}"`);
       }
+
+      const $rev = cheerio.load(reviewsIndexHtml);
+      expect($rev('h1')).toHaveLength(1);
+      expect($rev('h1').text()).toContain('Family Guy Guys Episode Reviews & Transcripts');
+      const reviewsJsonLdRaw = $rev('script[type="application/ld+json"]').html() || '{}';
+      const reviewsJsonLd = JSON.parse(reviewsJsonLdRaw);
+      expect(reviewsJsonLd['@type']).toBe('CollectionPage');
+      expect(reviewsJsonLd.mainEntity['@type']).toBe('ItemList');
+      expect(reviewsJsonLd.mainEntity.numberOfItems).toBe(fixtureEpisodes.length);
+      expect(reviewsJsonLdRaw).not.toContain('"PodcastSeries"');
+
+      // Bootstrap data must exist OUTSIDE #review-app so React mount does not wipe it
+      const $bootstrap = $rev('#__FGG_REVIEWS_DATA__');
+      expect($bootstrap).toHaveLength(1);
+      expect($rev('#review-app #__FGG_REVIEWS_DATA__')).toHaveLength(0);
+      const bootstrapData = JSON.parse($bootstrap.html() || '{}');
+      expect(bootstrapData.episodes).toHaveLength(fixtureEpisodes.length);
+      expect(bootstrapData.cohosts).toHaveLength(3);
+      expect(bootstrapData.reviews.length).toBeGreaterThan(0);
 
       const sitemapPath = path.resolve(distDir, 'sitemap.xml');
       expect(fs.existsSync(sitemapPath)).toBe(true);

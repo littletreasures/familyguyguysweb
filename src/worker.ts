@@ -20,6 +20,7 @@ import { buildEpisodePageMetadata } from './build/build-page-metadata.js';
 import { buildEpisodeJsonLd } from './build/build-jsonld.js';
 import { assemblePrerenderedHtml } from './build/html-shell.js';
 import { renderEdgeEpisodeBodyHtml } from './build/edge-review-html.js';
+import { assembleReviewsIndexHtml } from './build/reviews-index-html.js';
 
 export interface AssetsBinding {
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
@@ -143,8 +144,12 @@ function makeRedirect(location: string, status = 301): Response {
 }
 
 async function fetchSpaShell(request: Request, env: Env, status: number, robotsTag?: string) {
-  const shellUrl = new URL('/', request.url);
-  const shellRes = await env.ASSETS.fetch(new Request(shellUrl.toString(), { method: 'GET' }));
+  const spaShellUrl = new URL('/_spa-shell.html', request.url);
+  let shellRes = await env.ASSETS.fetch(new Request(spaShellUrl.toString(), { method: 'GET' }));
+  if (shellRes.status === 404) {
+    const fallbackUrl = new URL('/', request.url);
+    shellRes = await env.ASSETS.fetch(new Request(fallbackUrl.toString(), { method: 'GET' }));
+  }
   const headers = new Headers(shellRes.headers);
   headers.set('Content-Type', 'text/html; charset=utf-8');
   if (robotsTag) {
@@ -300,6 +305,74 @@ async function renderLiveEpisodeResponse(
   return response;
 }
 
+async function handleReviewsIndexRequest(
+  request: Request,
+  env: Env,
+  ctx?: WorkerExecutionContext
+): Promise<Response> {
+  const cache = getDefaultCache();
+  const cacheKey = new Request(`${SITE_ORIGIN}/reviews`, { method: 'GET' });
+  if (cache && request.method === 'GET') {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached;
+  }
+
+  const creds = getSupabaseCredentials(env);
+  if (creds) {
+    const [cohosts, episodes, reviews, configRows, baseShellRes] = await Promise.all([
+      fetchSupabaseJson<Array<Record<string, unknown>>>(
+        creds,
+        'cohosts?select=id,name,role,bio,accent'
+      ),
+      fetchSupabaseJson<SupabaseEpisodeRow[]>(
+        creds,
+        'episodes?select=id,season,episode_number,title,air_date,runtime,imdb_rating,summary,cast,guest_stars,writers,director,facts,watch_status,podcast_url,youtube_url,transcript_notes,thumbnail_public_id,thumbnail_url,thumbnail_status,thumbnail_error'
+      ),
+      fetchSupabaseJson<Array<Record<string, unknown>>>(
+        creds,
+        'reviews?select=episode_id,cohost_id,rating,review,pull_quote,draft_source,updated_at,rating_terminology,rating_scale_max'
+      ),
+      fetchSupabaseJson<Array<Record<string, unknown>>>(
+        creds,
+        'config?select=rating_label,rating_max,show_name,subtitle&limit=1'
+      ),
+      env.ASSETS.fetch(new Request(new URL('/', request.url).toString(), { method: 'GET' })),
+    ]);
+
+    if (
+      Array.isArray(episodes) &&
+      episodes.length > 0 &&
+      Array.isArray(reviews) &&
+      baseShellRes.ok
+    ) {
+      const templateHtml = await baseShellRes.text();
+      const html = assembleReviewsIndexHtml({
+        templateHtml,
+        episodes,
+        reviews,
+        cohosts: Array.isArray(cohosts) ? cohosts : [],
+        config: Array.isArray(configRows) && configRows[0] ? configRows[0] : null,
+      });
+
+      const response = new Response(request.method === 'HEAD' ? null : html, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'public, max-age=60, s-maxage=300',
+        },
+      });
+
+      if (cache && ctx && request.method === 'GET') {
+        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      }
+
+      return response;
+    }
+  }
+
+  return env.ASSETS.fetch(request);
+}
+
 async function handleReviewsRequest(
   request: Request,
   env: Env,
@@ -311,7 +384,7 @@ async function handleReviewsRequest(
   }
 
   if (url.pathname === '/reviews') {
-    return env.ASSETS.fetch(request);
+    return handleReviewsIndexRequest(request, env, ctx);
   }
 
   if (url.pathname.startsWith('/reviews/season/') || url.pathname.startsWith('/reviews/host/')) {
@@ -397,6 +470,10 @@ export default {
       (url.protocol === 'http:' && url.hostname === 'familyguyguys.com')
     ) {
       return makeRedirect(`${SITE_ORIGIN}${url.pathname}${url.search}`, 301);
+    }
+
+    if (url.pathname === '/_spa-shell.html' || url.pathname === '/_spa-shell') {
+      return fetchSpaShell(request, env, 404, 'noindex');
     }
 
     if (

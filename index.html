@@ -532,17 +532,17 @@
   </footer>
 
   <!-- ===== PERSISTENT AUDIO PLAYER ===== -->
-  <div id="persistent-audio-player" class="audio-player-container" style="display: none;" role="region" aria-label="Audio player">
+  <div id="persistent-audio-player" class="audio-player-container" style="display: none;" hidden data-nosnippet role="region" aria-label="Audio player">
     <div class="audio-player-content">
       <div class="audio-player-info">
-        <span class="audio-player-tag">Now Playing</span>
-        <p class="audio-player-title" id="audio-title">Episode Title</p>
+        <span class="audio-player-tag" id="audio-tag"></span>
+        <p class="audio-player-title" id="audio-title"></p>
       </div>
       <div class="audio-player-controls">
         <button id="audio-play" type="button" aria-label="Play">▶</button>
       </div>
       <div class="audio-player-progress-container">
-        <span id="audio-current-time">0:00</span>
+        <span id="audio-current-time"></span>
         <input
           id="audio-progress-slider"
           type="range"
@@ -554,7 +554,7 @@
           aria-label="Seek episode audio"
           aria-valuetext="0:00 of 0:00"
         >
-        <span id="audio-duration">0:00</span>
+        <span id="audio-duration"></span>
       </div>
       <div class="audio-player-extra">
         <select id="audio-speed" aria-label="Playback Speed">

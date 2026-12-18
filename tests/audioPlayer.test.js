@@ -32,7 +32,7 @@ function createAudioDom({ reducedMotion = false } = {}) {
   };
 
   const elements = {
-    'persistent-audio-player': makeEl('DIV', { style: { display: 'none' } }),
+    'persistent-audio-player': makeEl('DIV', { style: { display: 'none' }, hidden: true }),
     'main-audio-element': makeEl('AUDIO', {
       paused: true,
       duration: 120,
@@ -43,6 +43,7 @@ function createAudioDom({ reducedMotion = false } = {}) {
       pause: vi.fn(),
     }),
     'audio-play': makeEl('BUTTON'),
+    'audio-tag': makeEl('SPAN'),
     'audio-title': makeEl('P'),
     'audio-current-time': makeEl('SPAN'),
     'audio-duration': makeEl('SPAN'),
@@ -111,6 +112,10 @@ describe('Persistent Audio Player', () => {
 
     globalThis.window.playEpisode('S01E01 — Death Has a Shadow', 'https://example.com/ep1.mp3');
     expect(elements['persistent-audio-player'].style.display).toBe('block');
+    expect(elements['persistent-audio-player'].hidden).toBe(false);
+    expect(elements['audio-tag'].textContent).toBe('Now Playing');
+    expect(elements['audio-current-time'].textContent).toBe('0:00');
+    expect(elements['audio-duration'].textContent).toBe('0:00');
     expect(document.body.classList.contains('has-audio-player')).toBe(true);
     expect(elements['audio-play'].getAttribute('aria-label')).toBe('Pause');
 
@@ -120,6 +125,7 @@ describe('Persistent Audio Player', () => {
 
     elements['audio-close'].dispatch('click');
     expect(elements['persistent-audio-player'].style.display).toBe('none');
+    expect(elements['persistent-audio-player'].hidden).toBe(true);
     expect(document.body.classList.contains('has-audio-player')).toBe(false);
   });
 

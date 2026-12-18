@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from './lib/supabase';
 import { navigateTo } from '../router.js';
 import { deriveRssEmbed } from '../build/rss-embed.js';
@@ -280,7 +280,34 @@ function buildDataset(
   };
 }
 
+export function parseBootstrapDataset(raw: unknown): PodcastDataset | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const data = raw as Record<string, unknown>;
+  if (!Array.isArray(data.episodes) || data.episodes.length === 0) return null;
+  const cohostsRaw = Array.isArray(data.cohosts) ? (data.cohosts as Record<string, any>[]) : [];
+  const episodesRaw = data.episodes as Record<string, any>[];
+  const reviewsRaw = Array.isArray(data.reviews) ? (data.reviews as Record<string, any>[]) : [];
+  const configRaw =
+    data.config && typeof data.config === 'object'
+      ? (data.config as Record<string, any>)
+      : null;
+  return buildDataset(cohostsRaw, episodesRaw, reviewsRaw, configRaw);
+}
+
+function readBootstrapDataset(): PodcastDataset | null {
+  if (typeof document === 'undefined') return null;
+  const el = document.getElementById('__FGG_REVIEWS_DATA__');
+  if (!el || !el.textContent) return null;
+  try {
+    return parseBootstrapDataset(JSON.parse(el.textContent));
+  } catch (err) {
+    console.warn('Failed to parse prerendered reviews bootstrap payload:', err);
+    return null;
+  }
+}
+
 function App() {
+  const initialDataset = useMemo(() => readBootstrapDataset(), []);
   const initialFilters = useMemo(
     () =>
       typeof window !== 'undefined'
@@ -289,10 +316,11 @@ function App() {
     []
   );
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialDataset);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
-  const [dataset, setDataset] = useState<PodcastDataset | null>(null);
+  const [dataset, setDataset] = useState<PodcastDataset | null>(() => initialDataset);
+  const hasDataRef = useRef<boolean>(Boolean(initialDataset));
   const [route, setRoute] = useState<Route>(() => parsePath());
   const [search, setSearch] = useState(initialFilters.search);
   const [seasonFilter, setSeasonFilter] = useState(initialFilters.seasonFilter);
@@ -305,7 +333,9 @@ function App() {
     let cancelled = false;
 
     async function fetchData() {
-      setLoading(true);
+      if (!hasDataRef.current) {
+        setLoading(true);
+      }
       setLoadError(null);
 
       try {
@@ -382,10 +412,16 @@ function App() {
             : null;
 
         const nextDataset = buildDataset(cohosts, episodes, reviews, config);
+        hasDataRef.current = true;
         setDataset(nextDataset);
         setLoading(false);
       } catch (error) {
         if (cancelled) return;
+        if (hasDataRef.current) {
+          console.warn('Background reviews refresh failed:', error);
+          setLoading(false);
+          return;
+        }
         setLoadError(
           error instanceof Error ? error.message : 'Unable to load reviews from the archive.'
         );
