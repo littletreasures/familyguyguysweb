@@ -424,7 +424,7 @@ export default function App() {
         @import url('https://fonts.googleapis.com/css2?family=Special+Elite&display=swap');
         
         .font-display {
-          font-family: "Neue Montreal", "Helvetica Neue", Arial, sans-serif;
+          font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
         }
         .font-accent {
           font-family: "Special Elite", monospace, cursive;

@@ -9,6 +9,7 @@ import { resolveEpisodeImage } from './build-page-metadata.js';
 import { validateAudioUrlShape } from './validate-audio.js';
 import { deriveRssEmbed } from './rss-embed.js';
 import { buildEpisodeCanonicalPath, formatEpisodeCodeDisplay } from './episode-slug.js';
+import { optimizeCloudinaryUrl } from './cloudinary-url.js';
 
 const e = React.createElement;
 
@@ -289,10 +290,12 @@ export function RenderEpisodeReviewPage({
         'div',
         { className: 'episode-hero-media' },
         e('img', {
-          src: thumbnailUrl,
+          src: optimizeCloudinaryUrl(thumbnailUrl, 720),
           alt: `${episode.title} Episode Thumbnail`,
           className: 'episode-thumbnail',
           loading: 'eager',
+          fetchPriority: 'high',
+          decoding: 'async',
           width: '480',
           height: '270',
         })

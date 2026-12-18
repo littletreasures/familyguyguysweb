@@ -8,6 +8,8 @@ import {
   buildEpisodeCanonicalPath,
   formatEpisodeCodeDisplay,
 } from './episode-slug.js';
+import { injectHeadAssets } from './vite-manifest.js';
+import { optimizeCloudinaryUrl } from './cloudinary-url.js';
 
 export const REVIEWS_INDEX_TITLE = 'Episode Reviews — Family Guy Guys Podcast';
 export const REVIEWS_INDEX_DESCRIPTION =
@@ -180,6 +182,7 @@ export function assembleReviewsIndexHtml({
   reviews = null,
   cohosts = [],
   config = null,
+  routeAssets = null,
 }) {
   const publishedEpisodes = sortPublishedNewestFirst(episodes);
 
@@ -250,6 +253,22 @@ ${catalogItemsHtml}
     .replace('id="nav-home" class="active"', 'id="nav-home"')
     .replace('id="nav-reviews"', 'id="nav-reviews" class="active"');
 
+  if (routeAssets) {
+    const firstEp = publishedEpisodes[0];
+    const firstThumbRaw = firstEp?.thumbnail_url ?? firstEp?.thumbnailUrl ?? '';
+    const firstThumbStatus = firstEp?.thumbnail_status ?? firstEp?.thumbnailStatus ?? 'pending';
+    const hasCustomThumb =
+      firstThumbRaw &&
+      (firstThumbStatus === 'uploaded' ||
+        firstThumbStatus === 'manual' ||
+        !firstEp?.thumbnail_status);
+    const imagePreloads = hasCustomThumb ? [optimizeCloudinaryUrl(firstThumbRaw, 480)] : [];
+    html = injectHeadAssets(html, {
+      ...routeAssets,
+      imagePreloads: [...(routeAssets.imagePreloads || []), ...imagePreloads],
+    });
+  }
+
   if (/<main\b[^>]*>[\s\S]*?<\/main>/i.test(html)) {
     html = html.replace(
       /<main\b[^>]*>[\s\S]*?<\/main>/i,
@@ -257,8 +276,14 @@ ${catalogItemsHtml}
     );
   } else {
     html = html
-      .replace('id="page-home" class="page active"', 'id="page-home" class="page" style="display:none;"')
-      .replace('id="page-reviews" class="page"', 'id="page-reviews" class="page active" style="display:block;"')
+      .replace(
+        'id="page-home" class="page active"',
+        'id="page-home" class="page" style="display:none;"'
+      )
+      .replace(
+        'id="page-reviews" class="page"',
+        'id="page-reviews" class="page active" style="display:block;"'
+      )
       .replace('<div id="review-app"></div>', `${reviewsStaticMarkup}\n    ${bootstrapScript}`);
   }
 

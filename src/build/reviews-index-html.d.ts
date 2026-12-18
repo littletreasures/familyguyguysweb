@@ -23,4 +23,5 @@ export function assembleReviewsIndexHtml(params: {
   reviews?: Array<Record<string, any>> | null;
   cohosts?: Array<Record<string, any>>;
   config?: Record<string, any> | null;
+  routeAssets?: Record<string, any> | null;
 }): string;

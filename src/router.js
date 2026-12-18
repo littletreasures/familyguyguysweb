@@ -151,6 +151,7 @@ export function resolveTargetPageKey(rawPath) {
 }
 
 export function initRouter() {
+  lastRenderedPageKey = null;
   // Bind all nav links and navigation handlers with strict non-app link filtering
   document.addEventListener('click', (e) => {
     const link = e.target.closest('a');
@@ -200,16 +201,19 @@ export function initRouter() {
     navigateTo(path);
   });
 
-  window.addEventListener('popstate', handleLocation);
-  handleLocation(); // Initial route resolution
+  window.addEventListener('popstate', () => handleLocation({ isInitialLoad: false }));
+  handleLocation({ isInitialLoad: true }); // Initial route resolution
 }
+
+let lastRenderedPageKey = null;
 
 export function navigateTo(path) {
   window.history.pushState({}, '', path);
-  handleLocation();
+  handleLocation({ isInitialLoad: false });
 }
 
-function handleLocation() {
+function handleLocation(options = {}) {
+  const { isInitialLoad = false } = options;
   if (typeof window === 'undefined') return;
   const rawPath = window.location.pathname || '/';
   const path = rawPath.endsWith('/') && rawPath.length > 1 ? rawPath.slice(0, -1) : rawPath;
@@ -387,8 +391,20 @@ function handleLocation() {
     });
   };
 
+  const nextViewKey = isNotFound ? '404' : activePage;
+  const prefersReducedMotion = Boolean(
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+  const shouldUseViewTransition =
+    !isInitialLoad &&
+    !prefersReducedMotion &&
+    lastRenderedPageKey !== null &&
+    lastRenderedPageKey !== nextViewKey &&
+    typeof document !== 'undefined' &&
+    typeof document.startViewTransition === 'function';
+
   try {
-    if (document.startViewTransition) {
+    if (shouldUseViewTransition) {
       document.startViewTransition(updateDOM);
     } else {
       updateDOM();
@@ -397,6 +413,7 @@ function handleLocation() {
     console.error('View transition error:', e);
     updateDOM();
   }
+  lastRenderedPageKey = nextViewKey;
 
   // Dispatch custom route change event for React review app or analytics to listen to
   window.dispatchEvent(

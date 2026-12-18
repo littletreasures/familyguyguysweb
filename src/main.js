@@ -1,8 +1,19 @@
 // Main entry point for familyguyguys.com SPA
-import './styles/main.css';
+import './styles/base.css';
+if (import.meta.env.DEV) {
+  import('./styles/home.css');
+  import('./styles/episodes.css');
+  import('./styles/contact.css');
+  import('./styles/guest.css');
+  import('./styles/headers-gaggs.css');
+  import('./styles/prerendered-review.css');
+}
 import { initRouter } from './router.js';
 import { initAudioPlayer } from './audio-player.js';
 import { trackGuestEvent } from './lib/guestAnalytics.ts';
+import { trackHeadersGaggsEvent } from './lib/headersGaggsAnalytics.ts';
+import { isSupabaseConfigured, fetchSupabaseRest } from './lib/supabaseRest.ts';
+import { buildEpisodeCanonicalPath } from './build/episode-slug.js';
 
 // Setup mobile nav toggling
 if (typeof document !== 'undefined') {
@@ -85,7 +96,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             const errorCard = document.createElement('div');
             errorCard.className = 'route-error-card';
             errorCard.setAttribute('role', 'alert');
-            errorCard.textContent = 'Failed to load reviews platform. Please refresh and try again.';
+            errorCard.textContent =
+              'Failed to load reviews platform. Please refresh and try again.';
             reviewAppContainer.replaceChildren(errorCard);
           }
         }
@@ -250,63 +262,95 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     });
   }
 
-  // Mount Headers-Gaggs Test app & homepage CTA
+  // Homepage Headers-Gaggs CTA analytics (static HTML; zero React on /)
+  const headersGaggsCtaContainer = document.getElementById('headers-gaggs-cta-container');
+  if (headersGaggsCtaContainer) {
+    headersGaggsCtaContainer.addEventListener('click', (e) => {
+      if (e.target.closest('.headers-gaggs-cta-btn')) {
+        trackHeadersGaggsEvent('headers_gaggs_cta_clicked', { location: 'home' });
+      }
+    });
+  }
+
+  // Lazy load the Headers-Gaggs Test app ONLY when visiting /headers-gaggs
   let headersGaggsAppMounted = false;
-  let headersGaggsCtaMounted = false;
+  let headersGaggsMountPromise = null;
 
-  const initHeadersGaggs = async () => {
+  const loadHeadersGaggsApp = async () => {
     const appContainer = document.getElementById('headers-gaggs-app');
-    const ctaContainer = document.getElementById('headers-gaggs-cta-container');
+    if (!appContainer || headersGaggsAppMounted) return;
+    if (headersGaggsMountPromise) return headersGaggsMountPromise;
 
-    if ((appContainer || ctaContainer) && (!headersGaggsAppMounted || !headersGaggsCtaMounted)) {
+    headersGaggsMountPromise = (async () => {
       try {
-        const { mountHeadersGaggsApp, mountHeadersGaggsCta } =
-          await import('./headers-gaggs/mount.tsx');
-        if (appContainer && !headersGaggsAppMounted) {
-          mountHeadersGaggsApp(appContainer);
-          headersGaggsAppMounted = true;
-        }
-        if (ctaContainer && !headersGaggsCtaMounted) {
-          mountHeadersGaggsCta(ctaContainer);
-          headersGaggsCtaMounted = true;
-        }
+        const { mountHeadersGaggsApp } = await import('./headers-gaggs/mount.tsx');
+        mountHeadersGaggsApp(appContainer);
+        headersGaggsAppMounted = true;
       } catch (err) {
         console.error('Failed to mount Headers-Gaggs module:', err);
-        const target = ctaContainer || appContainer;
-        if (target) {
-          const fallback = document.createElement('div');
-          fallback.className = 'route-error-card';
-          const copy = document.createElement('p');
-          copy.textContent = 'Take the Headers-Gaggs Personality Evaluation on its dedicated page.';
-          const link = document.createElement('a');
-          link.href = '/headers-gaggs';
-          link.className = 'btn-orange';
-          link.textContent = 'Open Headers-Gaggs Test';
-          fallback.appendChild(copy);
-          fallback.appendChild(link);
-          target.replaceChildren(fallback);
-        }
+        const fallback = document.createElement('div');
+        fallback.className = 'route-error-card';
+        const copy = document.createElement('p');
+        copy.textContent = 'Take the Headers-Gaggs Personality Evaluation on its dedicated page.';
+        const link = document.createElement('a');
+        link.href = '/headers-gaggs';
+        link.className = 'btn-orange';
+        link.textContent = 'Open Headers-Gaggs Test';
+        fallback.appendChild(copy);
+        fallback.appendChild(link);
+        appContainer.replaceChildren(fallback);
+      } finally {
+        headersGaggsMountPromise = null;
       }
-    }
+    })();
+
+    return headersGaggsMountPromise;
   };
 
-  initHeadersGaggs();
+  window.addEventListener('routechange', (e) => {
+    const { page } = e.detail;
+    if (page === 'headersGaggs') {
+      loadHeadersGaggsApp();
+    }
+  });
 
-  // Mount Visitor Reviews Island
+  if (initialPath === '/headers-gaggs') {
+    loadHeadersGaggsApp();
+  }
+
+  // Lazy-load Visitor Reviews Island when approaching viewport
   let visitorReviewsMounted = false;
-  const initVisitorReviews = async () => {
+  const initVisitorReviews = () => {
     const rootEl = document.getElementById('visitor-reviews-root');
-    if (rootEl && !visitorReviewsMounted) {
-      const episodeId = rootEl.dataset.episodeId;
-      if (episodeId) {
-        try {
-          const { mountVisitorReviews } = await import('./reviews/mount-visitor-reviews.tsx');
-          mountVisitorReviews(rootEl, episodeId);
-          visitorReviewsMounted = true;
-        } catch (err) {
-          console.error('Failed to mount visitor reviews island:', err);
-        }
+    if (!rootEl || visitorReviewsMounted) return;
+    const episodeId = rootEl.dataset.episodeId;
+    if (!episodeId) return;
+
+    const mountNow = async () => {
+      if (visitorReviewsMounted) return;
+      visitorReviewsMounted = true;
+      try {
+        const { mountVisitorReviews } = await import('./reviews/mount-visitor-reviews.tsx');
+        mountVisitorReviews(rootEl, episodeId);
+      } catch (err) {
+        visitorReviewsMounted = false;
+        console.error('Failed to mount visitor reviews island:', err);
       }
+    };
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer.disconnect();
+            mountNow();
+          }
+        },
+        { rootMargin: '400px 0px' }
+      );
+      observer.observe(rootEl);
+    } else {
+      mountNow();
     }
   };
 
@@ -347,10 +391,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   }
 }
 
-// Dynamic Episode Loader from Supabase
-import { supabase } from './reviews/lib/supabase.ts';
-import { buildEpisodeCanonicalPath } from './build/episode-slug.js';
-
+// Dynamic Episode Loader via lightweight Supabase REST fetch (avoids bundling @supabase/supabase-js into main chunk)
 // Context-aware HTML Escaping Helper for text nodes / attributes
 export function escapeHTML(str) {
   if (!str) return '';
@@ -461,8 +502,17 @@ export function getYouTubeThumbnailUrls(youtubeUrl) {
   }
 }
 
+export function getEpisodeCardThumbnailUrls(youtubeUrl) {
+  const urls = getYouTubeThumbnailUrls(youtubeUrl);
+  if (!urls) return null;
+  return {
+    primary: urls.primary.replace(/\/maxresdefault\.jpg$/, '/mqdefault.jpg'),
+    fallback: urls.fallback,
+  };
+}
+
 // DOM API-based safe episode card element builder
-function createEpisodeElement(ep, isFeatured = false) {
+function createEpisodeElement(ep, isFeatured = false, index = 0) {
   const safeYtUrl = sanitizeURL(ep.youtube_url);
   const safeReviewUrl = sanitizeURL(buildEpisodeCanonicalPath(ep));
 
@@ -492,7 +542,7 @@ function createEpisodeElement(ep, isFeatured = false) {
 
   const epNumStr = ep.episode_number.toString().padStart(3, '0');
   const DEFAULT_THUMBNAIL = '/assets/default-podcast-episode-thumbnail.webp';
-  const ytThumbs = getYouTubeThumbnailUrls(ep.youtube_url);
+  const ytThumbs = getEpisodeCardThumbnailUrls(ep.youtube_url);
 
   // Thumb container
   const thumbContainer = document.createElement('div');
@@ -503,7 +553,7 @@ function createEpisodeElement(ep, isFeatured = false) {
   if (!isFeatured) img.className = 'ep-thumb';
   img.setAttribute('width', isFeatured ? '160' : '180');
   img.setAttribute('height', isFeatured ? '90' : '101');
-  img.setAttribute('loading', 'lazy');
+  img.setAttribute('loading', isFeatured || index < 3 ? 'eager' : 'lazy');
   img.setAttribute('decoding', 'async');
 
   if (ytThumbs) {
@@ -677,12 +727,26 @@ function renderEmptyState(container, isFeatured = false) {
   container.appendChild(wrapper);
 }
 
+function getEpisodeSignature(ep) {
+  return `${ep.id || ''}:${ep.title || ''}:${ep.youtube_url || ''}:${ep.reviews?.length || 0}`;
+}
+
 function renderEpisodeList(episodes, latestContainer, listContainer) {
   if (latestContainer && episodes.length > 0) {
-    latestContainer.replaceChildren(createEpisodeElement(episodes[0], true));
+    const latestSig = getEpisodeSignature(episodes[0]);
+    if (latestContainer.dataset.episodeSig !== latestSig) {
+      latestContainer.replaceChildren(createEpisodeElement(episodes[0], true, 0));
+      latestContainer.dataset.episodeSig = latestSig;
+    }
   }
   if (listContainer && episodes.length > 0) {
-    listContainer.replaceChildren(...episodes.map((ep) => createEpisodeElement(ep, false)));
+    const listSig = episodes.map(getEpisodeSignature).join('|');
+    if (listContainer.dataset.episodesSig !== listSig) {
+      listContainer.replaceChildren(
+        ...episodes.map((ep, idx) => createEpisodeElement(ep, false, idx))
+      );
+      listContainer.dataset.episodesSig = listSig;
+    }
   }
 }
 
@@ -693,46 +757,44 @@ async function loadDynamicEpisodes() {
 
   if (!latestEpisodeContainer && !episodesList) return;
 
+  const hasStaticLatestEpisode = Boolean(
+    latestEpisodeContainer && latestEpisodeContainer.querySelector('.episode-card-featured')
+  );
   const hasStaticEpisodesList = Boolean(episodesList && episodesList.childElementCount > 0);
 
-  renderLoadingState(latestEpisodeContainer, true);
+  if (latestEpisodeContainer && !hasStaticLatestEpisode) {
+    renderLoadingState(latestEpisodeContainer, true);
+  }
   if (episodesList && !hasStaticEpisodesList) {
     renderLoadingState(episodesList, false);
   }
 
   try {
-    if (!supabase) {
+    if (!isSupabaseConfigured()) {
       const msg = 'Episodes database connection is currently unavailable.';
-      renderErrorState(latestEpisodeContainer, msg, true);
+      if (!hasStaticLatestEpisode) renderErrorState(latestEpisodeContainer, msg, true);
       if (!hasStaticEpisodesList) {
         renderErrorState(episodesList, msg, false);
       }
       return;
     }
 
-    const { data: episodes, error } = await supabase
-      .from('episodes')
-      .select(
-        'id, season, episode_number, title, air_date, summary, podcast_url, watch_status, youtube_url, reviews(id)'
-      )
-      .eq('watch_status', 'published')
-      .order('season', { ascending: false })
-      .order('episode_number', { ascending: false });
+    const { data: episodes, error } = await fetchSupabaseRest(
+      'episodes?select=id,season,episode_number,title,air_date,summary,podcast_url,watch_status,youtube_url,reviews(id)&watch_status=eq.published&order=season.desc,episode_number.desc'
+    );
 
     if (error) {
-      renderErrorState(
-        latestEpisodeContainer,
-        error.message || 'Unable to load latest episode.',
-        true
-      );
+      if (!hasStaticLatestEpisode) {
+        renderErrorState(latestEpisodeContainer, error || 'Unable to load latest episode.', true);
+      }
       if (!hasStaticEpisodesList) {
-        renderErrorState(episodesList, error.message || 'Unable to load episode feed.', false);
+        renderErrorState(episodesList, error || 'Unable to load episode feed.', false);
       }
       return;
     }
 
     if (!episodes || episodes.length === 0) {
-      renderEmptyState(latestEpisodeContainer, true);
+      if (!hasStaticLatestEpisode) renderEmptyState(latestEpisodeContainer, true);
       if (!hasStaticEpisodesList) {
         renderEmptyState(episodesList, false);
       }
@@ -742,7 +804,7 @@ async function loadDynamicEpisodes() {
     renderEpisodeList(episodes, latestEpisodeContainer, episodesList);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to reach the episode archive.';
-    renderErrorState(latestEpisodeContainer, message, true);
+    if (!hasStaticLatestEpisode) renderErrorState(latestEpisodeContainer, message, true);
     if (!hasStaticEpisodesList) {
       renderErrorState(episodesList, message, false);
     }

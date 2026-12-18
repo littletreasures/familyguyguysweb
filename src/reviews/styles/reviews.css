@@ -2,8 +2,9 @@
 @import 'tailwindcss/utilities';
 
 @theme {
-  --font-sans: 'Neue Montreal', 'Helvetica Neue', sans-serif;
-  --font-display: 'Hit and Run', 'Neue Montreal', 'Helvetica Neue', sans-serif;
+  --font-sans:
+    'Inter', 'Inter Fallback', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  --font-display: 'Hit and Run', 'Inter', 'Inter Fallback', 'Helvetica Neue', sans-serif;
 }
 
 #review-app * {
@@ -12,14 +13,14 @@
 
 #review-app {
   color: var(--black, #1a1a1a);
-  font-family: var(--font-sans, 'Neue Montreal', 'Helvetica Neue', sans-serif);
+  font-family: var(--font-sans, 'Inter', 'Helvetica Neue', sans-serif);
   background: var(--off-white, #f5f4f0);
   min-height: 100vh;
 }
 
 #review-app h1,
 #review-app h2 {
-  font-family: var(--font-display, 'Hit and Run', 'Neue Montreal', sans-serif);
+  font-family: var(--font-display, 'Hit and Run', 'Inter', sans-serif);
   color: var(--black, #1a1a1a);
   text-transform: uppercase;
   font-weight: 400;
@@ -28,7 +29,7 @@
 
 #review-app h3,
 #review-app h4 {
-  font-family: var(--font-sans, 'Neue Montreal', 'Helvetica Neue', sans-serif);
+  font-family: var(--font-sans, 'Inter', 'Helvetica Neue', sans-serif);
   color: var(--black, #1a1a1a);
   text-transform: uppercase;
   font-weight: 700;
@@ -85,7 +86,7 @@
   min-height: 44px;
   background: var(--orange, #e8841a);
   color: var(--black, #1a1a1a);
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -122,7 +123,7 @@
   min-height: 44px;
   background: #ffffff;
   color: var(--black, #1a1a1a);
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -163,7 +164,7 @@
 }
 
 #review-app .text-link {
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.85rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -269,7 +270,7 @@
 
 /* Status colors tailored to Neobrutalist theme */
 #review-app .status-tag {
-  font-family: var(--font-sans, 'Neue Montreal', sans-serif);
+  font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.05em;
@@ -295,4 +296,46 @@
 #review-app .status-published {
   background: #fbbf24;
   color: var(--black, #1a1a1a);
+}
+
+/* Static SSR /reviews index styling (prevents unstyled flash before React mounts) */
+#review-app .static-reviews-index h1 {
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  margin-bottom: 0.75rem;
+}
+#review-app .static-reviews-index > p {
+  font-size: 1rem;
+  line-height: 1.55;
+  color: #4a4a4a;
+  margin-bottom: 1.5rem;
+}
+#review-app .static-reviews-index ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+}
+#review-app .static-reviews-index li {
+  background: #ffffff;
+  border: 2px solid var(--black, #1a1a1a);
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  box-shadow: 3px 3px 0px 0px var(--black, #1a1a1a);
+}
+#review-app .static-reviews-index li a {
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--black, #1a1a1a);
+  text-decoration: none;
+}
+#review-app .static-reviews-index li a:hover {
+  color: var(--orange-dark, #7a2b0f);
+  text-decoration: underline;
+}
+#review-app .static-reviews-index li p {
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #4a4a4a;
 }

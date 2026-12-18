@@ -10,6 +10,7 @@ import { renderToString } from 'react-dom/server';
 import * as cheerio from 'cheerio';
 import { GlossaryApp } from '../glossary/GlossaryApp.ts';
 import { GLOSSARY_ENTRIES } from '../data/glossary.ts';
+import { buildRouteAssetsMap, injectHeadAssets } from '../build/vite-manifest.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -133,12 +134,25 @@ export async function runGlossaryPrerender({ templatePath, outDir } = {}) {
     `<script type="application/ld+json" id="glossary-jsonld">\n${safeJsonLdString}\n</script>`
   );
 
-  // 5. Write output file
+  // 5. Inject hashed glossary CSS & JS modulepreload links from Vite manifest if present
+  let finalHtml = $.html();
+  const manifestPath = path.resolve(resolvedOutDir, '.vite/manifest.json');
+  if (fs.existsSync(manifestPath)) {
+    try {
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      const routeAssets = buildRouteAssetsMap(manifest);
+      finalHtml = injectHeadAssets(finalHtml, routeAssets.glossary);
+    } catch {
+      // Ignore malformed manifest
+    }
+  }
+
+  // 6. Write output file
   const glossaryOutputDir = path.resolve(resolvedOutDir, 'glossary');
   fs.mkdirSync(glossaryOutputDir, { recursive: true });
 
   const outFilePath = path.resolve(glossaryOutputDir, 'index.html');
-  fs.writeFileSync(outFilePath, $.html(), 'utf8');
+  fs.writeFileSync(outFilePath, finalHtml, 'utf8');
 
   console.log(
     `[prerender-glossary] ✓ Successfully generated dist/glossary/index.html with ${GLOSSARY_ENTRIES.length} entries`

@@ -76,12 +76,16 @@ export function defaultEpisodeRouteResolver(
 
   if (catalog.has(paddedSlug)) {
     const canonicalSlug =
-      !publishedCatalog || PUBLISHED_EPISODE_ROUTES[paddedSlug] ? PUBLISHED_EPISODE_ROUTES[paddedSlug] || paddedSlug : paddedSlug;
+      !publishedCatalog || PUBLISHED_EPISODE_ROUTES[paddedSlug]
+        ? PUBLISHED_EPISODE_ROUTES[paddedSlug] || paddedSlug
+        : paddedSlug;
     return `/reviews/${canonicalSlug}`;
   }
   if (catalog.has(rawSlug)) {
     const canonicalSlug =
-      !publishedCatalog || PUBLISHED_EPISODE_ROUTES[rawSlug] ? PUBLISHED_EPISODE_ROUTES[rawSlug] || rawSlug : rawSlug;
+      !publishedCatalog || PUBLISHED_EPISODE_ROUTES[rawSlug]
+        ? PUBLISHED_EPISODE_ROUTES[rawSlug] || rawSlug
+        : rawSlug;
     return `/reviews/${canonicalSlug}`;
   }
   return null;
@@ -195,12 +199,11 @@ export const GlossaryApp: React.FC<GlossaryAppProps> = function GlossaryApp(
 
     async function syncPublishedEpisodes() {
       try {
-        const { supabase } = await import('../reviews/lib/supabase.ts');
-        if (!supabase || cancelled) return;
-        const { data, error } = await supabase
-          .from('episodes')
-          .select('id')
-          .eq('watch_status', 'published');
+        const { fetchSupabaseRest, isSupabaseConfigured } = await import('../lib/supabaseRest.ts');
+        if (!isSupabaseConfigured() || cancelled) return;
+        const { data, error } = await fetchSupabaseRest<Array<{ id?: unknown }>>(
+          'episodes?select=id&watch_status=eq.published'
+        );
         if (cancelled || error || !Array.isArray(data)) return;
         const fetchedSlugs = data
           .map((row: { id?: unknown }) => (typeof row.id === 'string' ? row.id.toLowerCase() : ''))

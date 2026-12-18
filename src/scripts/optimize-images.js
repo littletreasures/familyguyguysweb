@@ -3,6 +3,7 @@ import path from 'path';
 
 const PUBLIC_DIR = path.resolve('public');
 const ASSETS_DIR = path.resolve('public/assets');
+const GUESTS_DIR = path.resolve('public/guests');
 
 const IMAGES_TO_OPTIMIZE = [
   { file: 'hero.png', path: PUBLIC_DIR, widths: [480, 768, 1200], name: 'hero' },
@@ -11,8 +12,10 @@ const IMAGES_TO_OPTIMIZE = [
   { file: 'collinhost.png', path: PUBLIC_DIR, widths: [400], name: 'collinhost' },
   { file: 'tylerhost.png', path: PUBLIC_DIR, widths: [400], name: 'tylerhost' },
   { file: 'jasonhost.png', path: PUBLIC_DIR, widths: [400], name: 'jasonhost' },
-  { file: 'structurehead.png', path: ASSETS_DIR, widths: [300], name: 'structurehead' },
-  { file: 'im-a-gagger.png', path: ASSETS_DIR, widths: [300], name: 'im-a-gagger' },
+  { file: 'danny.png', path: GUESTS_DIR, widths: [300], name: 'danny' },
+  { file: 'sallie.png', path: GUESTS_DIR, widths: [300], name: 'sallie' },
+  { file: 'christian.png', path: GUESTS_DIR, widths: [300], name: 'christian' },
+  { file: 'tim.png', path: GUESTS_DIR, widths: [300], name: 'tim' },
   {
     file: 'merch-structurehead-shirt.png',
     path: ASSETS_DIR,
@@ -28,25 +31,6 @@ const IMAGES_TO_OPTIMIZE = [
   { file: 'merch-gagger-mug.png', path: ASSETS_DIR, widths: [400], name: 'merch-gagger-mug' },
   { file: 'merch-fgg-hoodie.png', path: ASSETS_DIR, widths: [400], name: 'merch-fgg-hoodie' },
 ];
-
-// Dynamically scan public/assets for episode thumbnails (e.g. ep003-thumb.jpg)
-if (fs.existsSync(ASSETS_DIR)) {
-  const files = fs.readdirSync(ASSETS_DIR);
-  for (const file of files) {
-    const match = file.match(/^(ep\d+-thumb)\.(jpg|jpeg|png)$/i);
-    if (match) {
-      const name = match[1];
-      if (!IMAGES_TO_OPTIMIZE.some((img) => img.file === file)) {
-        IMAGES_TO_OPTIMIZE.push({
-          file: file,
-          path: ASSETS_DIR,
-          widths: [180, 360],
-          name: name,
-        });
-      }
-    }
-  }
-}
 
 async function optimizeImage(img, sharp) {
   const inputPath = path.join(img.path, img.file);
