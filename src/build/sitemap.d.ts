@@ -18,7 +18,4 @@ export interface SitemapEpisodeInput {
 }
 
 export const STATIC_SITEMAP_ROUTES: SitemapRoute[];
-export function buildSitemapXml(
-  episodes?: SitemapEpisodeInput[],
-  siteUrl?: string
-): string;
+export function buildSitemapXml(episodes?: SitemapEpisodeInput[], siteUrl?: string): string;

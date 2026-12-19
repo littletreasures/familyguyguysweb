@@ -72,7 +72,8 @@ function normalizeEpisode(row: Record<string, unknown>): PrepEpisode {
   const plotActs: PlotAct[] = rawActs
     .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
     .map((item, idx) => ({
-      title: typeof item.title === 'string' && item.title.trim() ? item.title.trim() : `Act ${idx + 1}`,
+      title:
+        typeof item.title === 'string' && item.title.trim() ? item.title.trim() : `Act ${idx + 1}`,
       start_sec: typeof item.start_sec === 'number' ? item.start_sec : 0,
       end_sec: typeof item.end_sec === 'number' ? item.end_sec : 0,
       summary_md: typeof item.summary_md === 'string' ? item.summary_md : '',
@@ -85,7 +86,8 @@ function normalizeEpisode(row: Record<string, unknown>): PrepEpisode {
     air_date: typeof row.air_date === 'string' ? row.air_date : null,
     writers: typeof row.writers === 'string' ? row.writers : null,
     recording_at: typeof row.recording_at === 'string' ? row.recording_at : null,
-    imessage_chat_key: typeof row.imessage_chat_key === 'string' ? row.imessage_chat_key : 'default',
+    imessage_chat_key:
+      typeof row.imessage_chat_key === 'string' ? row.imessage_chat_key : 'default',
     guest_name: typeof row.guest_name === 'string' ? row.guest_name : null,
     vtt_raw: typeof row.vtt_raw === 'string' ? row.vtt_raw : '',
     plot_acts_json: plotActs,
@@ -194,15 +196,17 @@ export async function verifyHostPin(pin: string): Promise<PinVerifyResult> {
       ok,
       reason,
       lockedUntil: typeof rec.locked_until === 'string' ? rec.locked_until : null,
-      attemptsRemaining:
-        typeof rec.attempts_remaining === 'number' ? rec.attempts_remaining : null,
+      attemptsRemaining: typeof rec.attempts_remaining === 'number' ? rec.attempts_remaining : null,
     };
   }
 
   return { ok: false, reason: 'invalid' };
 }
 
-export async function upsertPrepEpisode(pin: string, input: PrepEpisodeInput): Promise<PrepEpisode> {
+export async function upsertPrepEpisode(
+  pin: string,
+  input: PrepEpisodeInput
+): Promise<PrepEpisode> {
   const client = getClient();
   const { data, error } = await client.rpc('prep_upsert_episode', {
     p_pin: pin.trim(),

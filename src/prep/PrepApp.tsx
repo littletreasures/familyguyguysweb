@@ -29,7 +29,11 @@ export function parsePrepRouteFromLocation(): PrepRouteParams {
 
   const dashMatch = rawPath.match(/^\/prep\/([^/]+)\/dashboard$/i);
   if (dashMatch) {
-    return { view: 'dashboard', code: decodeURIComponent(dashMatch[1]).toUpperCase(), isGuest: false };
+    return {
+      view: 'dashboard',
+      code: decodeURIComponent(dashMatch[1]).toUpperCase(),
+      isGuest: false,
+    };
   }
 
   const subMatch = rawPath.match(/^\/prep\/([^/]+)$/i);
@@ -70,7 +74,8 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
   // Keep route synced with SPA routechange events
   useEffect(() => {
     const onRouteChange = (event: Event) => {
-      const detail = (event as CustomEvent<{ page?: string; params?: PrepRouteParams | null }>).detail;
+      const detail = (event as CustomEvent<{ page?: string; params?: PrepRouteParams | null }>)
+        .detail;
       if (detail?.page === 'prep') {
         setRoute(detail.params || parsePrepRouteFromLocation());
       }
@@ -146,9 +151,7 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
         }
       }
     } catch (err) {
-      setErrorMsg(
-        err instanceof PrepApiError ? err.message : 'Unable to load FGG Prep data.'
-      );
+      setErrorMsg(err instanceof PrepApiError ? err.message : 'Unable to load FGG Prep data.');
     } finally {
       setLoading(false);
     }
@@ -238,7 +241,11 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
     return (
       <div className="prep-shell prep-shell--narrow">
         <div className="prep-card">
-          <div className="prep-alert prep-alert--error" role="alert" style={{ marginBottom: '1rem' }}>
+          <div
+            className="prep-alert prep-alert--error"
+            role="alert"
+            style={{ marginBottom: '1rem' }}
+          >
             {errorMsg}
           </div>
           <button type="button" className="prep-btn prep-btn--primary" onClick={loadData}>
@@ -273,7 +280,8 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
             Episode {route.code || ''} Not Found
           </h1>
           <p className="prep-muted" style={{ marginBottom: '1rem' }}>
-            This episode hasn&apos;t been set up in FGG Prep yet. Ask Jason, Collin, or Tyler to create it on the Prep Hub.
+            This episode hasn&apos;t been set up in FGG Prep yet. Ask Jason, Collin, or Tyler to
+            create it on the Prep Hub.
           </p>
           {!route.isGuest && (
             <button
@@ -323,9 +331,7 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
         onClipUpdated={(updated) =>
           setClips((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
         }
-        onClipDeleted={(clipId) =>
-          setClips((prev) => prev.filter((c) => c.id !== clipId))
-        }
+        onClipDeleted={(clipId) => setClips((prev) => prev.filter((c) => c.id !== clipId))}
         onLockPin={handleLockPin}
         onNavigate={handleNavigate}
       />
@@ -342,9 +348,7 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
       onClipUpdated={(updated) =>
         setClips((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))
       }
-      onClipDeleted={(clipId) =>
-        setClips((prev) => prev.filter((c) => c.id !== clipId))
-      }
+      onClipDeleted={(clipId) => setClips((prev) => prev.filter((c) => c.id !== clipId))}
       onNavigate={handleNavigate}
     />
   );

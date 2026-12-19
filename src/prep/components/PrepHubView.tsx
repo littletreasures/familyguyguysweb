@@ -24,12 +24,21 @@ export function PrepHubView({
   return (
     <div className="prep-shell">
       <header className="prep-card">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: '0.75rem',
+          }}
+        >
           <div>
             <span className="prep-eyebrow">Family Guy Guys · Internal Tool</span>
             <h1 className="prep-page-title">FGG Prep Hub</h1>
             <p className="prep-muted" style={{ marginTop: '0.35rem' }}>
-              Create upcoming episode prep sheets, upload `.vtt` transcripts, share host/guest links, and export Cue Player run-of-show blocks.
+              Create upcoming episode prep sheets, upload `.vtt` transcripts, share host/guest
+              links, and export Cue Player run-of-show blocks.
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -92,9 +101,20 @@ export function PrepHubView({
                     gap: '0.65rem',
                   }}
                 >
-                  <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                    }}
+                  >
                     <div>
-                      <span className={`prep-status-chip prep-status-chip--${ep.status}`} style={{ marginRight: '0.5rem' }}>
+                      <span
+                        className={`prep-status-chip prep-status-chip--${ep.status}`}
+                        style={{ marginRight: '0.5rem' }}
+                      >
                         {ep.status}
                       </span>
                       <strong style={{ fontSize: '1.1rem' }}>
@@ -107,8 +127,11 @@ export function PrepHubView({
                   </div>
 
                   <div className="prep-muted" style={{ fontSize: '0.84rem' }}>
-                    {ep.plot_acts_json.length} Acts · {ep.vtt_raw.trim() ? 'Transcript uploaded' : 'No VTT yet'}
-                    {ep.recording_at ? ` · Recording: ${new Date(ep.recording_at).toLocaleString()}` : ''}
+                    {ep.plot_acts_json.length} Acts ·{' '}
+                    {ep.vtt_raw.trim() ? 'Transcript uploaded' : 'No VTT yet'}
+                    {ep.recording_at
+                      ? ` · Recording: ${new Date(ep.recording_at).toLocaleString()}`
+                      : ''}
                   </div>
 
                   <div className="prep-toolbar-row">

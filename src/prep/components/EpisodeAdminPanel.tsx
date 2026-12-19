@@ -122,9 +122,7 @@ export function EpisodeAdminPanel({
     }
 
     const shouldImport =
-      importDetectedCues &&
-      status === 'open' &&
-      parsedActsPreview.extractedCues.length > 0;
+      importDetectedCues && status === 'open' && parsedActsPreview.extractedCues.length > 0;
 
     setSaving(true);
     try {
@@ -148,9 +146,7 @@ export function EpisodeAdminPanel({
 
       if (shouldImport) {
         const seenKeys = new Set(
-          existingClips.map((c) =>
-            makeClipDedupeKey(c.submitter_name, c.timestamp_sec, c.title)
-          )
+          existingClips.map((c) => makeClipDedupeKey(c.submitter_name, c.timestamp_sec, c.title))
         );
 
         for (const cue of parsedActsPreview.extractedCues) {
@@ -176,8 +172,7 @@ export function EpisodeAdminPanel({
             importedClips.push(created);
             seenKeys.add(key);
           } catch (err) {
-            const reason =
-              err instanceof PrepApiError ? err.message : 'Failed to create clip.';
+            const reason = err instanceof PrepApiError ? err.message : 'Failed to create clip.';
             importErrors.push(`${cue.timestamp_display} "${cue.title}": ${reason}`);
           }
         }
@@ -223,7 +218,16 @@ export function EpisodeAdminPanel({
 
   return (
     <section className="prep-card" aria-labelledby={headingId}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '0.75rem',
+          flexWrap: 'wrap',
+          marginBottom: '1rem',
+        }}
+      >
         <div>
           <span className="prep-eyebrow">Episode Setup</span>
           <h2 id={headingId} className="prep-section-title">
@@ -231,7 +235,11 @@ export function EpisodeAdminPanel({
           </h2>
         </div>
         {onCancel && (
-          <button type="button" className="prep-btn prep-btn--secondary prep-btn--sm" onClick={onCancel}>
+          <button
+            type="button"
+            className="prep-btn prep-btn--secondary prep-btn--sm"
+            onClick={onCancel}
+          >
             Close
           </button>
         )}
@@ -381,8 +389,19 @@ export function EpisodeAdminPanel({
           <span className="prep-hint">
             Upload a `.vtt` file or paste VTT text below. Parsed cues: {parsedVttCount}.
           </span>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center', marginBottom: '0.45rem' }}>
-            <label className="prep-btn prep-btn--secondary prep-btn--sm" style={{ cursor: 'pointer' }}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: '0.5rem',
+              alignItems: 'center',
+              marginBottom: '0.45rem',
+            }}
+          >
+            <label
+              className="prep-btn prep-btn--secondary prep-btn--sm"
+              style={{ cursor: 'pointer' }}
+            >
               <Upload size={15} aria-hidden="true" />
               <span>Upload .vtt File</span>
               <input
@@ -418,7 +437,8 @@ export function EpisodeAdminPanel({
             5 Act Chunks (Markdown Headings or JSON Array)
           </label>
           <span className="prep-hint">
-            Use `## Act 1 (00:00-04:30)` followed by plot summary, or paste a JSON array of &#123;title, start_sec, end_sec, summary_md&#125;.
+            Use `## Act 1 (00:00-04:30)` followed by plot summary, or paste a JSON array of
+            &#123;title, start_sec, end_sec, summary_md&#125;.
           </span>
           <textarea
             id="prep-ep-acts"
@@ -434,7 +454,9 @@ export function EpisodeAdminPanel({
             </div>
           ) : (
             <>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.25rem' }}>
+              <div
+                style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginTop: '0.25rem' }}
+              >
                 {parsedActsPreview.acts.map((act, idx) => (
                   <span key={`${act.title}-${idx}`} className="prep-tag-chip">
                     {act.title}: {formatTimestamp(act.start_sec)}–{formatTimestamp(act.end_sec)}
@@ -445,12 +467,17 @@ export function EpisodeAdminPanel({
               {parsedActsPreview.extractedCues.length > 0 && (
                 <div
                   className="prep-alert prep-alert--info"
-                  style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}
+                  style={{
+                    marginTop: '0.75rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.55rem',
+                  }}
                 >
                   <div>
                     Detected <strong>{parsedActsPreview.extractedCues.length}</strong> cue line
-                    {parsedActsPreview.extractedCues.length === 1 ? '' : 's'} ({activeCueCount} active,{' '}
-                    {backupCueCount} backup) across your Acts.
+                    {parsedActsPreview.extractedCues.length === 1 ? '' : 's'} ({activeCueCount}{' '}
+                    active, {backupCueCount} backup) across your Acts.
                   </div>
 
                   <label className="prep-checkbox-row" style={{ background: '#ffffff' }}>
@@ -488,19 +515,38 @@ export function EpisodeAdminPanel({
         </div>
 
         {errorMsg && (
-          <div className="prep-alert prep-alert--error" role="alert" style={{ marginBottom: '1rem' }}>
+          <div
+            className="prep-alert prep-alert--error"
+            role="alert"
+            style={{ marginBottom: '1rem' }}
+          >
             {errorMsg}
           </div>
         )}
         {successMsg && (
-          <div className="prep-alert prep-alert--success" role="status" style={{ marginBottom: '1rem' }}>
+          <div
+            className="prep-alert prep-alert--success"
+            role="status"
+            style={{ marginBottom: '1rem' }}
+          >
             {successMsg}
           </div>
         )}
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '0.75rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            gap: '0.75rem',
+          }}
+        >
           <button type="submit" className="prep-btn prep-btn--primary" disabled={saving}>
-            {saving ? 'Saving Episode…' : initialEpisode ? 'Save Episode Changes' : 'Create Episode'}
+            {saving
+              ? 'Saving Episode…'
+              : initialEpisode
+                ? 'Save Episode Changes'
+                : 'Create Episode'}
           </button>
 
           {initialEpisode && onDeleted && (
@@ -525,7 +571,11 @@ export function EpisodeAdminPanel({
             if (deleteDialogRef.current) deleteDialogRef.current.returnValue = '';
           }}
         >
-          <h1 id="prep-delete-ep-title" className="prep-section-title" style={{ marginBottom: '0.5rem' }}>
+          <h1
+            id="prep-delete-ep-title"
+            className="prep-section-title"
+            style={{ marginBottom: '0.5rem' }}
+          >
             Delete {initialEpisode.code}?
           </h1>
           <p className="prep-muted" style={{ marginBottom: '1.25rem' }}>

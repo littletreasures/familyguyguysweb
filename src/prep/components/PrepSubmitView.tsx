@@ -2,12 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { EyeOff, LayoutDashboard, Lock, Plus, Send, Trash2 } from 'lucide-react';
 import { computeHostCounts, findSubmitWarnings, isClipActive } from '../lib/overlaps';
 import { PrepApiError, createPrepClip, deletePrepClip, setPrepClipStatus } from '../lib/prepApi';
-import {
-  CORE_HOSTS,
-  GLOSSARY_TAGS,
-  type PrepClip,
-  type PrepEpisode,
-} from '../lib/types';
+import { CORE_HOSTS, GLOSSARY_TAGS, type PrepClip, type PrepEpisode } from '../lib/types';
 import { formatTimestamp, parseTimestampToSec } from '../lib/vtt';
 import { CopyActionButton } from './CopyActionButton';
 import { VttSearchBox, type SelectedTranscriptCue } from './VttSearchBox';
@@ -286,7 +281,15 @@ export function PrepSubmitView({
     <div className="prep-shell">
       {/* Episode Header */}
       <header className="prep-card">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.85rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: '0.85rem',
+          }}
+        >
           <div>
             <span className="prep-eyebrow">FGG Prep · Episode Submission</span>
             <h1 className="prep-page-title">
@@ -339,7 +342,14 @@ export function PrepSubmitView({
           }}
           aria-label="Submission count per person"
         >
-          <span style={{ fontSize: '0.78rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          <span
+            style={{
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+            }}
+          >
             Clips Submitted:
           </span>
           {hostCounts.hosts.map((h) => (
@@ -355,7 +365,8 @@ export function PrepSubmitView({
         <section className="prep-card prep-card--blue" aria-label="Guest instructions">
           <span className="prep-eyebrow">Welcome to Family Guy Guys</span>
           <p style={{ fontWeight: 700, fontSize: '1.05rem', lineHeight: 1.45, margin: 0 }}>
-            Pick 3–4 funny moments—search the transcript below to grab timestamps automatically, and add a quick note if you want!
+            Pick 3–4 funny moments—search the transcript below to grab timestamps automatically, and
+            add a quick note if you want!
           </p>
         </section>
       )}
@@ -368,7 +379,10 @@ export function PrepSubmitView({
             <h2 className="prep-section-title" style={{ marginBottom: '0.75rem' }}>
               Who&apos;s Joining Us?
             </h2>
-            <form onSubmit={handleSaveGuestName} style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <form
+              onSubmit={handleSaveGuestName}
+              style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}
+            >
               <label htmlFor="prep-guest-name-input" className="prep-visually-hidden">
                 Your Name
               </label>
@@ -391,7 +405,15 @@ export function PrepSubmitView({
           </section>
         ) : (
           <section className="prep-card prep-card--newsprint" style={{ padding: '0.9rem 1.15rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '0.6rem',
+                flexWrap: 'wrap',
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <span className="prep-host-pill prep-host-guest">{activeSubmitter}</span>
                 <span style={{ fontWeight: 700, fontSize: '0.92rem' }}>
@@ -418,9 +440,9 @@ export function PrepSubmitView({
           <span className="prep-eyebrow">Step 1 · Who Are You?</span>
           <div className="prep-submitter-grid" role="group" aria-label="Submitter picker">
             {submitterOptions.map((name) => {
-              const count = hostCounts.hosts.find(
-                (h) => h.name.toLowerCase() === name.toLowerCase()
-              )?.total || 0;
+              const count =
+                hostCounts.hosts.find((h) => h.name.toLowerCase() === name.toLowerCase())?.total ||
+                0;
               const selected = activeSubmitter.toLowerCase() === name.toLowerCase();
               return (
                 <button
@@ -447,199 +469,250 @@ export function PrepSubmitView({
         <section className="prep-card" aria-label="Submissions closed">
           <span className="prep-eyebrow">Step 3 · Submissions Closed</span>
           <div className="prep-alert prep-alert--info" role="status">
-            Submissions are closed for this episode (status: <strong>{episode.status}</strong>). You can still search the transcript and browse submitted clips below.
+            Submissions are closed for this episode (status: <strong>{episode.status}</strong>). You
+            can still search the transcript and browse submitted clips below.
           </div>
         </section>
-      ) : (!isGuestMode || activeSubmitter) && (
-        <section className="prep-card" aria-labelledby={composerHeadingId}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
-            <div>
-              <span className="prep-eyebrow">Step 3 · Add Your Moment</span>
-              <h2 id={composerHeadingId} className="prep-section-title">
-                Submit Clip for {activeSubmitter}
-              </h2>
+      ) : (
+        (!isGuestMode || activeSubmitter) && (
+          <section className="prep-card" aria-labelledby={composerHeadingId}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '0.5rem',
+                marginBottom: '0.85rem',
+              }}
+            >
+              <div>
+                <span className="prep-eyebrow">Step 3 · Add Your Moment</span>
+                <h2 id={composerHeadingId} className="prep-section-title">
+                  Submit Clip for {activeSubmitter}
+                </h2>
+              </div>
+              <span className="prep-tag-chip">
+                {myClipsCount >= 4
+                  ? `${myClipsCount} submitted — extras can be Backups!`
+                  : `${myClipsCount} / 4 clips`}
+              </span>
             </div>
-            <span className="prep-tag-chip">
-              {myClipsCount >= 4
-                ? `${myClipsCount} submitted — extras can be Backups!`
-                : `${myClipsCount} / 4 clips`}
-            </span>
-          </div>
 
-          <form onSubmit={handleSubmitClip} noValidate>
-            <div className="prep-grid-2">
-              <div className="prep-form-group">
-                <label htmlFor="prep-clip-ts" className="prep-label">
-                  Timestamp (MM:SS) *
-                </label>
-                <input
-                  id="prep-clip-ts"
-                  name="timestamp"
-                  type="text"
-                  inputMode="numeric"
-                  className="prep-input"
-                  value={timestampInput}
-                  onChange={(e) => setTimestampInput(e.target.value)}
-                  placeholder="03:18"
-                  pattern="(\d{1,2}:)?\d{1,3}:\d{2}"
-                  required
-                />
-                <div className="prep-error-msg">
-                  <span role="img" aria-label="Error">❌</span> Enter a timestamp like 03:18.
+            <form onSubmit={handleSubmitClip} noValidate>
+              <div className="prep-grid-2">
+                <div className="prep-form-group">
+                  <label htmlFor="prep-clip-ts" className="prep-label">
+                    Timestamp (MM:SS) *
+                  </label>
+                  <input
+                    id="prep-clip-ts"
+                    name="timestamp"
+                    type="text"
+                    inputMode="numeric"
+                    className="prep-input"
+                    value={timestampInput}
+                    onChange={(e) => setTimestampInput(e.target.value)}
+                    placeholder="03:18"
+                    pattern="(\d{1,2}:)?\d{1,3}:\d{2}"
+                    required
+                  />
+                  <div className="prep-error-msg">
+                    <span role="img" aria-label="Error">
+                      ❌
+                    </span>{' '}
+                    Enter a timestamp like 03:18.
+                  </div>
+                </div>
+
+                <div className="prep-form-group">
+                  <label htmlFor="prep-clip-tag" className="prep-label">
+                    Glossary / Segment Tag
+                  </label>
+                  <select
+                    id="prep-clip-tag"
+                    name="glossary_tag"
+                    className="prep-select"
+                    value={glossaryTag}
+                    onChange={(e) => setGlossaryTag(e.target.value)}
+                  >
+                    {GLOSSARY_TAGS.map((tag) => (
+                      <option key={tag} value={tag}>
+                        {tag}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
               <div className="prep-form-group">
-                <label htmlFor="prep-clip-tag" className="prep-label">
-                  Glossary / Segment Tag
+                <label htmlFor="prep-clip-title" className="prep-label">
+                  Short Clip Label *
                 </label>
-                <select
-                  id="prep-clip-tag"
-                  name="glossary_tag"
-                  className="prep-select"
-                  value={glossaryTag}
-                  onChange={(e) => setGlossaryTag(e.target.value)}
-                >
-                  {GLOSSARY_TAGS.map((tag) => (
-                    <option key={tag} value={tag}>
-                      {tag}
-                    </option>
-                  ))}
-                </select>
+                <input
+                  ref={titleInputRef}
+                  id="prep-clip-title"
+                  name="title"
+                  type="text"
+                  className="prep-input"
+                  value={clipTitle}
+                  onChange={(e) => setClipTitle(e.target.value)}
+                  placeholder="e.g. Cable installer bit"
+                  maxLength={140}
+                  required
+                />
               </div>
-            </div>
 
-            <div className="prep-form-group">
-              <label htmlFor="prep-clip-title" className="prep-label">
-                Short Clip Label *
-              </label>
-              <input
-                ref={titleInputRef}
-                id="prep-clip-title"
-                name="title"
-                type="text"
-                className="prep-input"
-                value={clipTitle}
-                onChange={(e) => setClipTitle(e.target.value)}
-                placeholder="e.g. Cable installer bit"
-                maxLength={140}
-                required
-              />
-            </div>
-
-            <div className="prep-form-group">
-              <label htmlFor="prep-clip-note" className="prep-label">
-                Context Note (Optional)
-              </label>
-              <textarea
-                id="prep-clip-note"
-                name="context_note"
-                className="prep-textarea"
-                rows={2}
-                value={contextNote}
-                onChange={(e) => setContextNote(e.target.value)}
-                placeholder="Why it made you laugh, setup context, or callback idea…"
-                maxLength={500}
-              />
-            </div>
-
-            <div className="prep-grid-2" style={{ marginBottom: '1rem' }}>
-              <label className="prep-checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={hideTag}
-                  onChange={(e) => setHideTag(e.target.checked)}
+              <div className="prep-form-group">
+                <label htmlFor="prep-clip-note" className="prep-label">
+                  Context Note (Optional)
+                </label>
+                <textarea
+                  id="prep-clip-note"
+                  name="context_note"
+                  className="prep-textarea"
+                  rows={2}
+                  value={contextNote}
+                  onChange={(e) => setContextNote(e.target.value)}
+                  placeholder="Why it made you laugh, setup context, or callback idea…"
+                  maxLength={500}
                 />
-                <span>
-                  <Lock size={14} aria-hidden="true" style={{ display: 'inline', verticalAlign: '-2px', marginRight: '4px' }} />
-                  Hide my tag from other hosts
-                </span>
-              </label>
+              </div>
 
-              <label className="prep-checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={isBackup}
-                  onChange={(e) => setIsBackup(e.target.checked)}
-                />
-                <span>Mark as Backup (skip unless needed)</span>
-              </label>
-            </div>
+              <div className="prep-grid-2" style={{ marginBottom: '1rem' }}>
+                <label className="prep-checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={hideTag}
+                    onChange={(e) => setHideTag(e.target.checked)}
+                  />
+                  <span>
+                    <Lock
+                      size={14}
+                      aria-hidden="true"
+                      style={{ display: 'inline', verticalAlign: '-2px', marginRight: '4px' }}
+                    />
+                    Hide my tag from other hosts
+                  </span>
+                </label>
 
-            {hasSubmitWarnings && (
-              <div
-                className="prep-alert prep-alert--warning"
-                role={awaitingWarningConfirm ? 'alert' : 'status'}
-                style={{ marginBottom: '1rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}
-              >
-                {submitWarnings.sameHostDuplicates.map((dup) => (
-                  <div key={`dup-${dup.id}`}>
-                    Possible duplicate: <strong>{activeSubmitter}</strong> already has a clip at{' '}
-                    <strong>{formatTimestamp(dup.timestamp_sec)}</strong> (&ldquo;{dup.title}&rdquo;,{' '}
-                    {isClipActive(dup) ? 'Active' : 'Backup'}).
-                  </div>
-                ))}
+                <label className="prep-checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={isBackup}
+                    onChange={(e) => setIsBackup(e.target.checked)}
+                  />
+                  <span>Mark as Backup (skip unless needed)</span>
+                </label>
+              </div>
 
-                {submitWarnings.activeConflictsForBackup.map((act) => (
-                  <div key={`active-${act.id}`}>
-                    Active clip already exists: <strong>{act.submitter_name}</strong> has an Active clip at{' '}
-                    <strong>{formatTimestamp(act.timestamp_sec)}</strong> (&ldquo;{act.title}&rdquo;). Active clips take precedence over backups.
-                  </div>
-                ))}
+              {hasSubmitWarnings && (
+                <div
+                  className="prep-alert prep-alert--warning"
+                  role={awaitingWarningConfirm ? 'alert' : 'status'}
+                  style={{
+                    marginBottom: '1rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.5rem',
+                  }}
+                >
+                  {submitWarnings.sameHostDuplicates.map((dup) => (
+                    <div key={`dup-${dup.id}`}>
+                      Possible duplicate: <strong>{activeSubmitter}</strong> already has a clip at{' '}
+                      <strong>{formatTimestamp(dup.timestamp_sec)}</strong> (&ldquo;{dup.title}
+                      &rdquo;, {isClipActive(dup) ? 'Active' : 'Backup'}).
+                    </div>
+                  ))}
 
-                {awaitingWarningConfirm && (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.25rem' }}>
-                    <button
-                      type="button"
-                      className="prep-btn prep-btn--primary prep-btn--sm"
-                      disabled={submitting}
-                      onClick={() => {
-                        setFormError('');
-                        performSubmitClip();
+                  {submitWarnings.activeConflictsForBackup.map((act) => (
+                    <div key={`active-${act.id}`}>
+                      Active clip already exists: <strong>{act.submitter_name}</strong> has an
+                      Active clip at <strong>{formatTimestamp(act.timestamp_sec)}</strong> (&ldquo;
+                      {act.title}&rdquo;). Active clips take precedence over backups.
+                    </div>
+                  ))}
+
+                  {awaitingWarningConfirm && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '0.5rem',
+                        marginTop: '0.25rem',
                       }}
                     >
-                      {submitting ? 'Saving Clip…' : 'Yes, Submit Anyway'}
-                    </button>
-                    <button
-                      type="button"
-                      className="prep-btn prep-btn--secondary prep-btn--sm"
-                      disabled={submitting}
-                      onClick={() => setAwaitingWarningConfirm(false)}
-                    >
-                      Keep Editing
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        className="prep-btn prep-btn--primary prep-btn--sm"
+                        disabled={submitting}
+                        onClick={() => {
+                          setFormError('');
+                          performSubmitClip();
+                        }}
+                      >
+                        {submitting ? 'Saving Clip…' : 'Yes, Submit Anyway'}
+                      </button>
+                      <button
+                        type="button"
+                        className="prep-btn prep-btn--secondary prep-btn--sm"
+                        disabled={submitting}
+                        onClick={() => setAwaitingWarningConfirm(false)}
+                      >
+                        Keep Editing
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {formError && (
+                <div
+                  className="prep-alert prep-alert--error"
+                  role="alert"
+                  style={{ marginBottom: '1rem' }}
+                >
+                  {formError}
+                </div>
+              )}
+              {formSuccess && (
+                <div
+                  className="prep-alert prep-alert--success"
+                  role="status"
+                  style={{ marginBottom: '1rem' }}
+                >
+                  {formSuccess}
+                </div>
+              )}
+
+              <button type="submit" className="prep-btn prep-btn--primary" disabled={submitting}>
+                {submitting ? (
+                  <Send size={16} aria-hidden="true" />
+                ) : (
+                  <Plus size={16} aria-hidden="true" />
                 )}
-              </div>
-            )}
-
-            {formError && (
-              <div className="prep-alert prep-alert--error" role="alert" style={{ marginBottom: '1rem' }}>
-                {formError}
-              </div>
-            )}
-            {formSuccess && (
-              <div className="prep-alert prep-alert--success" role="status" style={{ marginBottom: '1rem' }}>
-                {formSuccess}
-              </div>
-            )}
-
-            <button type="submit" className="prep-btn prep-btn--primary" disabled={submitting}>
-              {submitting ? <Send size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}
-              <span>{submitting ? 'Saving Clip…' : 'Submit Clip'}</span>
-            </button>
-          </form>
-        </section>
+                <span>{submitting ? 'Saving Clip…' : 'Submit Clip'}</span>
+              </button>
+            </form>
+          </section>
+        )
       )}
 
       {/* Submitted Clips Feed */}
       <section className="prep-card" aria-label="Submitted clips">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.65rem', marginBottom: '0.9rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '0.65rem',
+            marginBottom: '0.9rem',
+          }}
+        >
           <div>
             <span className="prep-eyebrow">Submitted Moments</span>
-            <h2 className="prep-section-title">
-              Episode Clip List ({clips.length})
-            </h2>
+            <h2 className="prep-section-title">Episode Clip List ({clips.length})</h2>
           </div>
 
           <div style={{ display: 'flex', gap: '0.4rem' }}>
@@ -677,14 +750,13 @@ export function PrepSubmitView({
               const active = isClipActive(clip);
 
               return (
-                <li
-                  key={clip.id}
-                  className={`prep-cue-row ${active ? '' : 'is-backup'}`.trim()}
-                >
+                <li key={clip.id} className={`prep-cue-row ${active ? '' : 'is-backup'}`.trim()}>
                   <div className="prep-cue-body">
                     <div className="prep-cue-meta">
                       <span className="prep-time-chip">{formatTimestamp(clip.timestamp_sec)}</span>
-                      <span className={`prep-host-pill prep-host-${getHostClass(clip.submitter_name)}`}>
+                      <span
+                        className={`prep-host-pill prep-host-${getHostClass(clip.submitter_name)}`}
+                      >
                         {clip.submitter_name}
                       </span>
                       {maskTag ? (

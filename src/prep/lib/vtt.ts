@@ -147,7 +147,9 @@ export function buildSuggestedTitle(text: string, maxLength = 56): string {
  * Searches parsed VTT cues client-side, returning matches with ±2 surrounding cues for context.
  */
 export function searchVttCues(cues: VttCue[], query: string, limit = 40): VttSearchResult[] {
-  const cleanQuery = String(query || '').trim().toLowerCase();
+  const cleanQuery = String(query || '')
+    .trim()
+    .toLowerCase();
   if (!cleanQuery || cues.length === 0) return [];
 
   const tokens = cleanQuery.split(/\s+/).filter(Boolean);

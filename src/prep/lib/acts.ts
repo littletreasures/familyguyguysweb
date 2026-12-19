@@ -50,9 +50,7 @@ const TAG_ALIAS_MAP: Record<string, GlossaryTag> = {
 };
 
 function toTitleCase(input: string): string {
-  return input
-    .toLowerCase()
-    .replace(/\b([a-z])/g, (_, ch: string) => ch.toUpperCase());
+  return input.toLowerCase().replace(/\b([a-z])/g, (_, ch: string) => ch.toUpperCase());
 }
 
 /**
@@ -62,9 +60,7 @@ export function normalizeSubmitterName(rawHost: string, fallback = 'Jason'): str
   const trimmed = String(rawHost || '').trim();
   if (!trimmed) return fallback;
 
-  const matchedCore = CORE_HOSTS.find(
-    (host) => host.toLowerCase() === trimmed.toLowerCase()
-  );
+  const matchedCore = CORE_HOSTS.find((host) => host.toLowerCase() === trimmed.toLowerCase());
   if (matchedCore) return matchedCore;
 
   const hasLetters = /[a-zA-Z]/.test(trimmed);
@@ -110,9 +106,7 @@ export function normalizeImportedTag(rawTag: string): {
       continue;
     }
 
-    const exactGlossary = GLOSSARY_TAGS.find(
-      (tag) => tag.toLowerCase() === cleanKey
-    );
+    const exactGlossary = GLOSSARY_TAGS.find((tag) => tag.toLowerCase() === cleanKey);
     const mapped = exactGlossary || TAG_ALIAS_MAP[cleanKey] || null;
 
     if (mapped) {
@@ -172,9 +166,7 @@ export function parseObsidianCueLine(
       rawHost = metaInner.slice(0, pipeIdx).trim() || defaultSubmitter;
       rawTag = metaInner.slice(pipeIdx + 1).trim() || 'General';
     } else {
-      const matchesHost = CORE_HOSTS.some(
-        (h) => h.toLowerCase() === metaInner.toLowerCase()
-      );
+      const matchesHost = CORE_HOSTS.some((h) => h.toLowerCase() === metaInner.toLowerCase());
       if (matchesHost) {
         rawHost = metaInner;
       } else {
@@ -318,7 +310,8 @@ export function parsePlotActsWithCues(
           };
         }
         const rec = item as Record<string, unknown>;
-        const title = typeof rec.title === 'string' && rec.title.trim() ? rec.title.trim() : `Act ${i + 1}`;
+        const title =
+          typeof rec.title === 'string' && rec.title.trim() ? rec.title.trim() : `Act ${i + 1}`;
         const startSec = coerceSec(rec.start_sec);
         const endSec = coerceSec(rec.end_sec);
         if (startSec === null || endSec === null) {
@@ -370,9 +363,7 @@ export function parsePlotActsWithCues(
 
   const lines = withoutFrontmatter.split('\n');
   const hasSubHeadings = lines.some((line) => /^\s*#{2,3}\s+(.+?)\s*$/.test(line));
-  const headingRegex = hasSubHeadings
-    ? /^\s*#{2,3}\s+(.+?)\s*$/
-    : /^\s*#{1,3}\s+(.+?)\s*$/;
+  const headingRegex = hasSubHeadings ? /^\s*#{2,3}\s+(.+?)\s*$/ : /^\s*#{1,3}\s+(.+?)\s*$/;
 
   // Markdown chunk parsing: split on headings (ignoring note header/meta before first `##`)
   const rawSections: Array<{ heading: string; bodyLines: string[] }> = [];
@@ -396,7 +387,8 @@ export function parsePlotActsWithCues(
       acts: [],
       cleanActs: [],
       extractedCues: [],
-      error: 'Could not detect any Act sections. Use `## Act 1 (00:00-04:15)` headings or a JSON array.',
+      error:
+        'Could not detect any Act sections. Use `## Act 1 (00:00-04:15)` headings or a JSON array.',
     };
   }
 
@@ -413,7 +405,10 @@ export function parsePlotActsWithCues(
     if (rangeMatch) {
       startSec = parseTimestampToSec(rangeMatch[1]);
       endSec = parseTimestampToSec(rangeMatch[2]);
-      title = sec.heading.replace(rangeMatch[0], '').replace(/\s*[-–—:]\s*$/, '').trim();
+      title = sec.heading
+        .replace(rangeMatch[0], '')
+        .replace(/\s*[-–—:]\s*$/, '')
+        .trim();
     }
 
     const { rawSummaryMd, cleanSummaryMd, cues } = extractCuesFromBodyLines(
@@ -499,7 +494,10 @@ export function slotClipsIntoActs(clips: PrepClip[], acts: PlotAct[]): ActBucket
   });
 
   if (!Array.isArray(acts) || acts.length === 0) {
-    const maxSec = sortedClips.reduce((m, c) => Math.max(m, c.timestamp_sec), DEFAULT_EPISODE_LENGTH_SEC);
+    const maxSec = sortedClips.reduce(
+      (m, c) => Math.max(m, c.timestamp_sec),
+      DEFAULT_EPISODE_LENGTH_SEC
+    );
     return [
       {
         actIndex: 0,
@@ -531,7 +529,9 @@ export function slotClipsIntoActs(clips: PrepClip[], acts: PlotAct[]): ActBucket
       for (let i = 0; i < orderedActs.length; i++) {
         const act = orderedActs[i];
         const nextAct = orderedActs[i + 1];
-        const effectiveEnd = nextAct ? Math.max(act.end_sec, nextAct.start_sec) : Number.POSITIVE_INFINITY;
+        const effectiveEnd = nextAct
+          ? Math.max(act.end_sec, nextAct.start_sec)
+          : Number.POSITIVE_INFINITY;
         if (t >= act.start_sec && t < effectiveEnd) {
           targetIdx = i;
           break;

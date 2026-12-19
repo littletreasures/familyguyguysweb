@@ -73,7 +73,10 @@ export function PinGate({
     <div className="prep-shell prep-shell--narrow">
       <section className="prep-card">
         <span className="prep-eyebrow">FGG Prep · Host Access</span>
-        <h1 className="prep-section-title" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <h1
+          className="prep-section-title"
+          style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+        >
           <Lock size={24} aria-hidden="true" />
           <span>{title}</span>
         </h1>
@@ -115,13 +118,22 @@ export function PinGate({
                 aria-pressed={showPin}
                 aria-label={showPin ? 'Hide passphrase' : 'Show passphrase'}
               >
-                {showPin ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                {showPin ? (
+                  <EyeOff size={18} aria-hidden="true" />
+                ) : (
+                  <Eye size={18} aria-hidden="true" />
+                )}
               </button>
             </div>
           </div>
 
           {errorMsg && (
-            <div id={errorId} className="prep-alert prep-alert--error" role="alert" style={{ marginBottom: '1rem' }}>
+            <div
+              id={errorId}
+              className="prep-alert prep-alert--error"
+              role="alert"
+              style={{ marginBottom: '1rem' }}
+            >
               {errorMsg}
             </div>
           )}

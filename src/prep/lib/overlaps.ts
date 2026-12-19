@@ -173,10 +173,7 @@ export function findSubmitWarnings(
 /**
  * Computes total active/backup counts and per-host breakdowns for summary bars.
  */
-export function computeHostCounts(
-  clips: PrepClip[],
-  guestName?: string | null
-): HostCountSummary {
+export function computeHostCounts(clips: PrepClip[], guestName?: string | null): HostCountSummary {
   const map = new Map<string, HostCountEntry>();
 
   for (const host of CORE_HOSTS) {
@@ -237,7 +234,11 @@ export function computeHostCounts(
     if (entry) orderedHosts.push(entry);
   }
   for (const [, entry] of map) {
-    if (!entry.isCoreHost && (entry.total > 0 || (guestName && entry.name.toLowerCase() === guestName.trim().toLowerCase()))) {
+    if (
+      !entry.isCoreHost &&
+      (entry.total > 0 ||
+        (guestName && entry.name.toLowerCase() === guestName.trim().toLowerCase()))
+    ) {
       orderedHosts.push(entry);
     }
   }

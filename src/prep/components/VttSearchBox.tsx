@@ -45,7 +45,16 @@ export function VttSearchBox({ vttRaw, onSelectCue }: VttSearchBoxProps) {
 
   return (
     <section className="prep-card" aria-labelledby={`${searchId}-heading`}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', marginBottom: '0.75rem' }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.5rem',
+          marginBottom: '0.75rem',
+        }}
+      >
         <div>
           <span className="prep-eyebrow">Step 2 · Instant Timestamp Lookup</span>
           <h2 id={`${searchId}-heading`} className="prep-section-title">
@@ -59,7 +68,8 @@ export function VttSearchBox({ vttRaw, onSelectCue }: VttSearchBoxProps) {
 
       {cues.length === 0 ? (
         <div className="prep-alert prep-alert--info">
-          No `.vtt` transcript has been uploaded for this episode yet. You can still type a timestamp manually (like `04:20`) below.
+          No `.vtt` transcript has been uploaded for this episode yet. You can still type a
+          timestamp manually (like `04:20`) below.
         </div>
       ) : (
         <search>
@@ -68,7 +78,8 @@ export function VttSearchBox({ vttRaw, onSelectCue }: VttSearchBoxProps) {
               Keyword or Quote
             </label>
             <span className="prep-hint">
-              Type a word or phrase (e.g. &ldquo;colonel&rdquo; or &ldquo;curtains&rdquo;) and tap any match to fill the timestamp and title below.
+              Type a word or phrase (e.g. &ldquo;colonel&rdquo; or &ldquo;curtains&rdquo;) and tap
+              any match to fill the timestamp and title below.
             </span>
             <div style={{ position: 'relative' }}>
               <input
@@ -100,7 +111,11 @@ export function VttSearchBox({ vttRaw, onSelectCue }: VttSearchBoxProps) {
             </div>
           </div>
 
-          <div aria-live="polite" className="prep-muted" style={{ marginTop: '0.5rem', fontSize: '0.82rem' }}>
+          <div
+            aria-live="polite"
+            className="prep-muted"
+            style={{ marginTop: '0.5rem', fontSize: '0.82rem' }}
+          >
             {query.trim()
               ? results.length === 0
                 ? `No transcript lines matched "${query.trim()}".`
@@ -124,9 +139,26 @@ export function VttSearchBox({ vttRaw, onSelectCue }: VttSearchBoxProps) {
                     })
                   }
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.5rem',
+                      flexWrap: 'wrap',
+                    }}
+                  >
                     <span className="prep-time-chip">{hit.cue.timestampDisplay}</span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', fontWeight: 700, color: 'var(--teal, #1a6b6b)' }}>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.25rem',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        color: 'var(--teal, #1a6b6b)',
+                      }}
+                    >
                       <Sparkles size={13} aria-hidden="true" />
                       Tap to use timestamp
                     </span>
@@ -138,9 +170,7 @@ export function VttSearchBox({ vttRaw, onSelectCue }: VttSearchBoxProps) {
                     </div>
                   ))}
 
-                  <div className="prep-vtt-match">
-                    {renderHighlightedText(hit.cue.text, query)}
-                  </div>
+                  <div className="prep-vtt-match">{renderHighlightedText(hit.cue.text, query)}</div>
 
                   {hit.after.map((next) => (
                     <div key={next.index} className="prep-vtt-context">

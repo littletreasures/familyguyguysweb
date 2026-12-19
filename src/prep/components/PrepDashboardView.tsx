@@ -1,16 +1,13 @@
 import React, { useMemo, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  Eye,
-  EyeOff,
-  Lock,
-  Pencil,
-  Trash2,
-  Zap,
-} from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Lock, Pencil, Trash2, Zap } from 'lucide-react';
 import { slotClipsIntoActs } from '../lib/acts';
 import { buildCuePlayerBlock, buildObsidianNote } from '../lib/exports';
-import { computeClipOverlaps, computeHostCounts, computeSameHostDuplicates, isClipActive } from '../lib/overlaps';
+import {
+  computeClipOverlaps,
+  computeHostCounts,
+  computeSameHostDuplicates,
+  isClipActive,
+} from '../lib/overlaps';
 import { PrepApiError, deletePrepClip, setPrepClipStatus } from '../lib/prepApi';
 import type { PrepClip, PrepEpisode } from '../lib/types';
 import { formatTimestamp } from '../lib/vtt';
@@ -151,7 +148,15 @@ export function PrepDashboardView({
     <div className="prep-shell">
       {/* Top Header */}
       <header className="prep-card">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'flex-start',
+            gap: '0.75rem',
+          }}
+        >
           <div>
             <span className="prep-eyebrow">Host Run-of-Show Dashboard</span>
             <h1 className="prep-page-title">
@@ -202,7 +207,10 @@ export function PrepDashboardView({
           </div>
         </div>
 
-        <div className="prep-toolbar-row" style={{ marginTop: '0.9rem', paddingTop: '0.85rem', borderTop: '2px dashed #d4d4d0' }}>
+        <div
+          className="prep-toolbar-row"
+          style={{ marginTop: '0.9rem', paddingTop: '0.85rem', borderTop: '2px dashed #d4d4d0' }}
+        >
           <CopyActionButton
             label="Copy Host Link"
             getText={() => `${window.location.origin}/prep/${episode.code.toLowerCase()}`}
@@ -232,7 +240,15 @@ export function PrepDashboardView({
 
       {/* Sticky Summary & One-Click Export Bar */}
       <section className="prep-sticky-summary" aria-label="Run-of-show summary and exports">
-        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '0.5rem',
+          }}
+        >
           <div className="prep-summary-line">{counts.summaryLine}</div>
           <span className="prep-hint" style={{ fontWeight: 700 }}>
             Obsidian Polarity: ☐ Active · ☑ Skipped / Backup
@@ -244,9 +260,7 @@ export function PrepDashboardView({
             label="Copy Obsidian Note"
             variant="primary"
             size="sm"
-            getText={() =>
-              buildObsidianNote(episode, clips, { revealHiddenTags: revealBlindTags })
-            }
+            getText={() => buildObsidianNote(episode, clips, { revealHiddenTags: revealBlindTags })}
           />
           <CopyActionButton
             label="Copy Cue Player Block"
@@ -263,7 +277,11 @@ export function PrepDashboardView({
             disabled={revealingTags}
             onClick={onToggleRevealBlindTags}
           >
-            {revealBlindTags ? <Eye size={15} aria-hidden="true" /> : <EyeOff size={15} aria-hidden="true" />}
+            {revealBlindTags ? (
+              <Eye size={15} aria-hidden="true" />
+            ) : (
+              <EyeOff size={15} aria-hidden="true" />
+            )}
             <span>
               {revealingTags
                 ? 'Updating…'
@@ -292,7 +310,9 @@ export function PrepDashboardView({
                   {bucket.act.title}
                 </h2>
               </div>
-              <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}>
+              <div
+                style={{ display: 'flex', gap: '0.4rem', alignItems: 'center', flexWrap: 'wrap' }}
+              >
                 <span className="prep-time-chip">
                   {formatTimestamp(bucket.act.start_sec)}–{formatTimestamp(bucket.act.end_sec)}
                 </span>
@@ -349,7 +369,9 @@ export function PrepDashboardView({
                           <span className="prep-time-chip">
                             {formatTimestamp(clip.timestamp_sec)}
                           </span>
-                          <span className={`prep-host-pill prep-host-${getHostClass(clip.submitter_name)}`}>
+                          <span
+                            className={`prep-host-pill prep-host-${getHostClass(clip.submitter_name)}`}
+                          >
                             {clip.submitter_name}
                           </span>
                           {maskTag ? (
@@ -370,7 +392,14 @@ export function PrepDashboardView({
 
                         {showOverlapWarning && (
                           <div className="prep-overlap-banner" role="status">
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                flexWrap: 'wrap',
+                              }}
+                            >
                               <Zap size={15} aria-hidden="true" />
                               <span>
                                 OVERLAP within ±20s:{' '}
@@ -408,8 +437,18 @@ export function PrepDashboardView({
                         )}
 
                         {showDuplicateWarning && (
-                          <div className="prep-overlap-banner prep-overlap-banner--duplicate" role="status">
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                          <div
+                            className="prep-overlap-banner prep-overlap-banner--duplicate"
+                            role="status"
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                flexWrap: 'wrap',
+                              }}
+                            >
                               <Zap size={15} aria-hidden="true" />
                               <span>
                                 POSSIBLE DUPLICATE (same host within ±10s):{' '}
@@ -467,7 +506,11 @@ export function PrepDashboardView({
           setClipToDelete(null);
         }}
       >
-        <h1 id="prep-delete-clip-title" className="prep-section-title" style={{ marginBottom: '0.5rem' }}>
+        <h1
+          id="prep-delete-clip-title"
+          className="prep-section-title"
+          style={{ marginBottom: '0.5rem' }}
+        >
           Delete Clip?
         </h1>
         <p className="prep-muted" style={{ marginBottom: '1.25rem' }}>
@@ -484,11 +527,7 @@ export function PrepDashboardView({
           >
             Cancel
           </button>
-          <button
-            type="button"
-            className="prep-btn prep-btn--danger"
-            onClick={confirmDeleteClip}
-          >
+          <button type="button" className="prep-btn prep-btn--danger" onClick={confirmDeleteClip}>
             Delete Clip
           </button>
         </div>

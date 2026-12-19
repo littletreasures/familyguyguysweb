@@ -30,7 +30,10 @@ function formatLastmod(rawDate) {
 
 export function buildSitemapXml(episodes = [], siteUrl = SITE_ORIGIN) {
   const baseUrl = String(siteUrl || SITE_ORIGIN).replace(/\/+$/, '');
-  const lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'];
+  const lines = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+  ];
 
   for (const route of STATIC_SITEMAP_ROUTES) {
     lines.push('  <url>');
