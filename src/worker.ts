@@ -275,7 +275,7 @@ async function renderLiveEpisodeResponse(
       ),
       fetchSupabaseJson<Array<Record<string, unknown>>>(
         creds,
-        `episode_transcripts?select=episode_id,status,published_at,seo_description,word_count,intro,sections,plain_text&episode_id=eq.${encodedId}&status=eq.published&not.published_at=is.null&limit=1`
+        `episode_transcripts?select=episode_id,status,published_at,seo_description,word_count,intro,sections,plain_text&episode_id=eq.${encodedId}&status=eq.published&published_at=not.is.null&limit=1`
       ),
       env.ASSETS.fetch(new Request(new URL('/', request.url).toString(), { method: 'GET' })),
       fetchRouteAssetsMap(request, env),
