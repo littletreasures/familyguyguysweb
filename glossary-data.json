@@ -107,6 +107,10 @@
         {
           "season": 2,
           "episode": 14
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -189,6 +193,10 @@
         {
           "season": 2,
           "episode": 14
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -296,6 +304,10 @@
         {
           "season": 2,
           "episode": 13
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -424,6 +436,10 @@
         {
           "season": 2,
           "episode": 14
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -446,6 +462,10 @@
         {
           "season": 2,
           "episode": 12
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -557,6 +577,10 @@
         {
           "season": 2,
           "episode": 14
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -678,6 +702,10 @@
         {
           "season": 2,
           "episode": 13
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -742,6 +770,10 @@
         {
           "season": 2,
           "episode": 13
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -813,6 +845,10 @@
         {
           "season": 2,
           "episode": 13
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -845,6 +881,10 @@
         {
           "season": 2,
           "episode": 13
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ],
       "aka": "Gagger's Silver / Gagger's Goof Off"
@@ -1067,6 +1107,10 @@
         {
           "season": 2,
           "episode": 14
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -1182,6 +1226,10 @@
         {
           "season": 2,
           "episode": 14
+        },
+        {
+          "season": 2,
+          "episode": 15
         }
       ]
     },
@@ -1202,6 +1250,27 @@
           "episode": 13,
           "timestamp": "02:33:10",
           "note": "Explicitly nominated for the official glossary by Jason during the S2E13 ratings."
+        }
+      ]
+    },
+    {
+      "id": "going-tantric",
+      "term": "Going Tantric",
+      "aka": "Pulling a Sting",
+      "category": "Host Personas, Inside Jokes & Production Slang",
+      "definition": "A running joke that treats getting through ordinary daily activities without ejaculating as an impressive feat of Sting-style tantric stamina, even when you are just working at the office or busking.",
+      "origin": {
+        "season": 2,
+        "episode": 15,
+        "timestamp": "03:16",
+        "note": "Episode-long running gag that also inspired Tyler's final rating unit."
+      },
+      "references": [
+        {
+          "season": 2,
+          "episode": 15,
+          "timestamp": "03:16",
+          "note": "Episode-long running gag that also inspired Tyler's final rating unit."
         }
       ]
     }

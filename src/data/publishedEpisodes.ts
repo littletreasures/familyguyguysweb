@@ -25,6 +25,7 @@ export const PUBLISHED_EPISODE_SLUGS: readonly string[] = [
   's02e12',
   's02e13',
   's02e14',
+  's02e15',
 ];
 
 export const PUBLISHED_EPISODE_ROUTES: Readonly<Record<string, string>> = {
@@ -49,4 +50,5 @@ export const PUBLISHED_EPISODE_ROUTES: Readonly<Record<string, string>> = {
   s02e12: 's02e12-fifteen-minutes-of-shame',
   s02e13: 's02e13-road-to-rhode-island',
   s02e14: 's02e14-lets-go-to-the-hop',
+  s02e15: 's02e15-dammit-janet',
 };

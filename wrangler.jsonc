@@ -3,6 +3,13 @@
   "name": "familyguyguysweb",
   "main": "src/worker.ts",
   "compatibility_date": "2026-07-10",
+  "workers_dev": false,
+  "routes": [
+    {
+      "pattern": "familyguyguys.com",
+      "custom_domain": true
+    }
+  ],
   "keep_vars": true,
   "observability": {
     "enabled": true,
@@ -15,6 +22,7 @@
   },
   "env": {
     "preview": {
+      "workers_dev": true,
       "build": {
         "command": "PRERENDER_DATA_MODE=fixture npm run build:cf"
       }
