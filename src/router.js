@@ -13,6 +13,11 @@ function getPages() {
   };
 }
 
+const ACTIVE_NAV_HREF = {
+  headersGaggs: '/headers-gaggs',
+  prerenderedReview: '/reviews',
+};
+
 const ROUTE_TITLES = {
   home: 'Family Guy Guys — A Chronological Rewatch Podcast',
   episodes: 'Episode Feed — Family Guy Guys',
@@ -378,11 +383,12 @@ function handleLocation(options = {}) {
     }
 
     // Update active state in nav links
+    const activeNavPath = ACTIVE_NAV_HREF[activePage] || `/${activePage}`;
     document.querySelectorAll('.nav-links a, .mobile-nav a').forEach((a) => {
       const href = a.getAttribute('href');
       const isHome =
         (href === '/' || href === '#' || href === '/home') && activePage === 'home' && !isNotFound;
-      const matches = (!isNotFound && href === `/${activePage}`) || isHome;
+      const matches = (!isNotFound && href === activeNavPath) || isHome;
       if (matches) {
         a.classList.add('active');
       } else {
