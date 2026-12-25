@@ -1,4 +1,36 @@
-import type { VttCue, VttSearchResult } from './types';
+import type { SelectedTranscriptCue, VttCue, VttSearchResult } from './types';
+
+export const TRANSCRIPT_LEAD_IN_SEC = 7;
+
+/**
+ * Shifts a transcript cue start timestamp earlier by `leadInSec` seconds (default 7s)
+ * so selected clips include setup context, clamped at 0.
+ */
+export function getLeadInTimestampSec(
+  startSec: number,
+  leadInSec = TRANSCRIPT_LEAD_IN_SEC
+): number {
+  if (!Number.isFinite(startSec) || startSec <= 0) return 0;
+  const offset = Number.isFinite(leadInSec) && leadInSec > 0 ? Math.floor(leadInSec) : 0;
+  return Math.max(0, Math.floor(startSec) - offset);
+}
+
+/**
+ * Builds the selection payload when a user picks a transcript match,
+ * shifting the clip timestamp earlier by `leadInSec` seconds (clamped at 00:00).
+ */
+export function buildSelectedTranscriptCue(
+  hit: VttSearchResult,
+  leadInSec = TRANSCRIPT_LEAD_IN_SEC
+): SelectedTranscriptCue {
+  const timestampSec = getLeadInTimestampSec(hit.cue.startSec, leadInSec);
+  return {
+    timestampSec,
+    timestampDisplay: formatTimestamp(timestampSec),
+    suggestedTitle: hit.suggestedTitle,
+    matchedLine: hit.cue.text,
+  };
+}
 
 /**
  * Formats non-negative integer seconds as zero-padded MM:SS (or H:MM:SS if >= 3600).

@@ -1,14 +1,14 @@
 import React, { useId, useMemo, useState } from 'react';
 import { Search, Sparkles } from 'lucide-react';
-import { parseVtt, searchVttCues } from '../lib/vtt';
-import type { VttSearchResult } from '../lib/types';
+import {
+  TRANSCRIPT_LEAD_IN_SEC,
+  buildSelectedTranscriptCue,
+  parseVtt,
+  searchVttCues,
+} from '../lib/vtt';
+import type { SelectedTranscriptCue, VttSearchResult } from '../lib/types';
 
-export interface SelectedTranscriptCue {
-  timestampSec: number;
-  timestampDisplay: string;
-  suggestedTitle: string;
-  matchedLine: string;
-}
+export type { SelectedTranscriptCue };
 
 export interface VttSearchBoxProps {
   vttRaw: string;
@@ -79,7 +79,8 @@ export function VttSearchBox({ vttRaw, onSelectCue }: VttSearchBoxProps) {
             </label>
             <span className="prep-hint">
               Type a word or phrase (e.g. &ldquo;colonel&rdquo; or &ldquo;curtains&rdquo;) and tap
-              any match to fill the timestamp and title below.
+              any match to fill the title and a timestamp {TRANSCRIPT_LEAD_IN_SEC}s earlier for
+              setup.
             </span>
             <div style={{ position: 'relative' }}>
               <input
@@ -125,60 +126,61 @@ export function VttSearchBox({ vttRaw, onSelectCue }: VttSearchBoxProps) {
 
           {results.length > 0 && (
             <div className="prep-vtt-results">
-              {results.map((hit) => (
-                <button
-                  key={`${hit.cue.index}-${hit.cue.startSec}`}
-                  type="button"
-                  className="prep-vtt-hit"
-                  onClick={() =>
-                    onSelectCue({
-                      timestampSec: hit.cue.startSec,
-                      timestampDisplay: hit.cue.timestampDisplay,
-                      suggestedTitle: hit.suggestedTitle,
-                      matchedLine: hit.cue.text,
-                    })
-                  }
-                >
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '0.5rem',
-                      flexWrap: 'wrap',
-                    }}
+              {results.map((hit) => {
+                const selectedCue = buildSelectedTranscriptCue(hit);
+                const offsetSec = hit.cue.startSec - selectedCue.timestampSec;
+                return (
+                  <button
+                    key={`${hit.cue.index}-${hit.cue.startSec}`}
+                    type="button"
+                    className="prep-vtt-hit"
+                    onClick={() => onSelectCue(selectedCue)}
                   >
-                    <span className="prep-time-chip">{hit.cue.timestampDisplay}</span>
-                    <span
+                    <div
                       style={{
-                        display: 'inline-flex',
+                        display: 'flex',
                         alignItems: 'center',
-                        gap: '0.25rem',
-                        fontSize: '0.75rem',
-                        fontWeight: 700,
-                        color: 'var(--teal, #1a6b6b)',
+                        justifyContent: 'space-between',
+                        gap: '0.5rem',
+                        flexWrap: 'wrap',
                       }}
                     >
-                      <Sparkles size={13} aria-hidden="true" />
-                      Tap to use timestamp
-                    </span>
-                  </div>
-
-                  {hit.before.map((prev) => (
-                    <div key={prev.index} className="prep-vtt-context">
-                      <span>{prev.timestampDisplay}</span> · {prev.text}
+                      <span className="prep-time-chip">{hit.cue.timestampDisplay}</span>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          color: 'var(--teal, #1a6b6b)',
+                        }}
+                      >
+                        <Sparkles size={13} aria-hidden="true" />
+                        {offsetSec > 0
+                          ? `Tap to use ${selectedCue.timestampDisplay} (-${offsetSec}s)`
+                          : `Tap to use ${selectedCue.timestampDisplay}`}
+                      </span>
                     </div>
-                  ))}
 
-                  <div className="prep-vtt-match">{renderHighlightedText(hit.cue.text, query)}</div>
+                    {hit.before.map((prev) => (
+                      <div key={prev.index} className="prep-vtt-context">
+                        <span>{prev.timestampDisplay}</span> · {prev.text}
+                      </div>
+                    ))}
 
-                  {hit.after.map((next) => (
-                    <div key={next.index} className="prep-vtt-context">
-                      <span>{next.timestampDisplay}</span> · {next.text}
+                    <div className="prep-vtt-match">
+                      {renderHighlightedText(hit.cue.text, query)}
                     </div>
-                  ))}
-                </button>
-              ))}
+
+                    {hit.after.map((next) => (
+                      <div key={next.index} className="prep-vtt-context">
+                        <span>{next.timestampDisplay}</span> · {next.text}
+                      </div>
+                    ))}
+                  </button>
+                );
+              })}
             </div>
           )}
         </search>

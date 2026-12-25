@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
+  TRANSCRIPT_LEAD_IN_SEC,
+  buildSelectedTranscriptCue,
+  buildSuggestedTitle,
+  formatTimestamp,
+  getLeadInTimestampSec,
+  parseTimestampToSec,
   parseVtt,
   searchVttCues,
-  formatTimestamp,
-  parseTimestampToSec,
-  buildSuggestedTitle,
 } from '../src/prep/lib/vtt';
 import {
   parsePlotActsInput,
@@ -114,6 +117,41 @@ describe('VTT Parsing & Search', () => {
     expect(buildSuggestedTitle('Stewie: What the deuce is happening?')).toBe(
       'What the deuce is happening?'
     );
+  });
+
+  it('applies a 7-second lead-in offset when building a selected transcript cue', () => {
+    expect(TRANSCRIPT_LEAD_IN_SEC).toBe(7);
+
+    expect(getLeadInTimestampSec(15)).toBe(8);
+    expect(getLeadInTimestampSec(198)).toBe(191);
+    expect(getLeadInTimestampSec(63)).toBe(56);
+    expect(getLeadInTimestampSec(3603)).toBe(3596);
+    expect(getLeadInTimestampSec(7)).toBe(0);
+    expect(getLeadInTimestampSec(4)).toBe(0);
+    expect(getLeadInTimestampSec(0)).toBe(0);
+    expect(getLeadInTimestampSec(-5)).toBe(0);
+    expect(getLeadInTimestampSec(Number.NaN)).toBe(0);
+    expect(getLeadInTimestampSec(20, 10)).toBe(10);
+
+    const cues = parseVtt(SAMPLE_VTT);
+    const hits = searchVttCues(cues, 'colonel');
+    const first = hits[0];
+    const selected = buildSelectedTranscriptCue(first);
+
+    expect(first.cue.startSec).toBe(15);
+    expect(first.cue.timestampDisplay).toBe('00:15');
+    expect(selected).toEqual({
+      timestampSec: 8,
+      timestampDisplay: '00:08',
+      suggestedTitle: first.suggestedTitle,
+      matchedLine: first.cue.text,
+    });
+
+    const earlyCues = parseVtt('WEBVTT\n\n00:00:04.000 --> 00:00:06.000\nEarly cold open line');
+    const earlyHit = searchVttCues(earlyCues, 'cold open')[0];
+    const earlySelected = buildSelectedTranscriptCue(earlyHit);
+    expect(earlySelected.timestampSec).toBe(0);
+    expect(earlySelected.timestampDisplay).toBe('00:00');
   });
 });
 

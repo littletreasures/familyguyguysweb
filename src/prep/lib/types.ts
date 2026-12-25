@@ -99,6 +99,13 @@ export interface VttSearchResult {
   score: number;
 }
 
+export interface SelectedTranscriptCue {
+  timestampSec: number;
+  timestampDisplay: string;
+  suggestedTitle: string;
+  matchedLine: string;
+}
+
 export interface OverlapInfo {
   otherClipId: string;
   otherSubmitter: string;
