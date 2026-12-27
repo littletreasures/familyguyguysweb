@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as cheerio from 'cheerio';
 import { initRouter, navigateTo } from '../src/router.js';
+import { parsePath } from '../src/reviews/ReviewApp.tsx';
 
 class MockClassList {
   private _set = new Set<string>();
@@ -389,5 +390,91 @@ describe('Router Active Nav Synchronization', () => {
     const homeNav = document.getElementById('nav-home');
     expect(mobileHeadersGaggs?.classList.contains('active')).toBe(true);
     expect(homeNav?.classList.contains('active')).toBe(false);
+  });
+});
+
+describe('Review Route Validation & Malformed URI Safety', () => {
+  beforeEach(() => {
+    setupMockDOM();
+    document.body.innerHTML = `
+      <nav class="nav-links">
+        <a href="/" id="nav-home" class="active">Home</a>
+        <a href="/reviews" id="nav-reviews">Reviews</a>
+      </nav>
+      <main>
+        <div class="page active" id="page-home"></div>
+        <div class="page" id="page-reviews"></div>
+      </main>
+      <meta name="description" content="Initial description">
+    `;
+  });
+
+  it('does not throw and renders 404 for malformed percent-encoded /reviews/* URLs', () => {
+    for (const malformedPath of ['/reviews/%E0%A4%A', '/reviews/host/%E0%A4%A']) {
+      window.history.replaceState({}, '', malformedPath);
+      expect(() => initRouter()).not.toThrow();
+
+      expect(document.getElementById('page-404')?.classList.contains('active')).toBe(true);
+      expect(document.getElementById('page-reviews')?.classList.contains('active')).toBe(false);
+      expect(document.title).toBe('404 Page Not Found — Family Guy Guys');
+    }
+  });
+
+  it('renders 404 for invalid /reviews/season|host/* and nested /reviews/* routes', () => {
+    const invalidPaths = [
+      '/reviews/season/abc',
+      '/reviews/season/1/extra',
+      '/reviews/host/jason/extra',
+      '/reviews/foo/bar',
+      '/reviews/season',
+      '/reviews/host',
+      '/reviews/s1e1%2Fextra',
+    ];
+
+    for (const invalidPath of invalidPaths) {
+      window.history.replaceState({}, '', invalidPath);
+      initRouter();
+
+      expect(document.getElementById('page-404')?.classList.contains('active')).toBe(true);
+      expect(document.getElementById('page-reviews')?.classList.contains('active')).toBe(false);
+    }
+  });
+
+  it('continues activating #page-reviews for valid review routes', () => {
+    for (const validPath of [
+      '/reviews',
+      '/reviews/season/1',
+      '/reviews/host/jason',
+      '/reviews/s1e1',
+    ]) {
+      window.history.replaceState({}, '', validPath);
+      initRouter();
+
+      expect(document.getElementById('page-reviews')?.classList.contains('active')).toBe(true);
+      const notFoundEl = document.getElementById('page-404');
+      expect(notFoundEl?.classList.contains('active') ?? false).toBe(false);
+    }
+  });
+
+  it('hardens ReviewApp parsePath() against malformed encodings and invalid subpaths', () => {
+    for (const badPath of [
+      '/reviews/%E0%A4%A',
+      '/reviews/host/%E0%A4%A',
+      '/reviews/season/abc',
+      '/reviews/foo/bar',
+    ]) {
+      window.history.replaceState({}, '', badPath);
+      expect(() => parsePath()).not.toThrow();
+      expect(parsePath()).toEqual({ page: 'catalog' });
+    }
+
+    window.history.replaceState({}, '', '/reviews/season/2');
+    expect(parsePath()).toEqual({ page: 'season', season: 2 });
+
+    window.history.replaceState({}, '', '/reviews/host/jason');
+    expect(parsePath()).toEqual({ page: 'host', id: 'jason' });
+
+    window.history.replaceState({}, '', '/reviews/s02e15');
+    expect(parsePath()).toEqual({ page: 'episode', id: 's02e15' });
   });
 });

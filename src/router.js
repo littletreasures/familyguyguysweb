@@ -292,16 +292,30 @@ function handleLocation(options = {}) {
 
       if (subpath === '' || subpath === '/') {
         routeParams = null;
-      } else if (subpath.startsWith('/season/')) {
+      } else if (/^\/season\/\d+$/.test(subpath)) {
         const seasonNum = Number(subpath.split('/')[2]);
         routeParams = { page: 'season', season: seasonNum };
-      } else if (subpath.startsWith('/host/')) {
-        const hostId = decodeURIComponent(subpath.split('/')[2]);
-        routeParams = { page: 'host', id: hostId };
-      } else if (subpath.startsWith('/')) {
-        const episodeId = decodeURIComponent(subpath.slice(1));
-        if (episodeId) {
-          routeParams = { page: 'episode', id: episodeId };
+      } else if (/^\/host\/[^/]+$/.test(subpath)) {
+        try {
+          const hostId = decodeURIComponent(subpath.split('/')[2]).trim();
+          if (hostId && !hostId.includes('/')) {
+            routeParams = { page: 'host', id: hostId };
+          } else {
+            isNotFound = true;
+          }
+        } catch {
+          isNotFound = true;
+        }
+      } else if (/^\/[^/]+$/.test(subpath) && subpath !== '/season' && subpath !== '/host') {
+        try {
+          const episodeId = decodeURIComponent(subpath.slice(1)).trim();
+          if (episodeId && !episodeId.includes('/')) {
+            routeParams = { page: 'episode', id: episodeId };
+          } else {
+            isNotFound = true;
+          }
+        } catch {
+          isNotFound = true;
         }
       } else {
         isNotFound = true;

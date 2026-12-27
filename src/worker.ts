@@ -417,6 +417,17 @@ async function handleReviewsRequest(
     const isSeasonRoute = /^\/reviews\/season\/\d+(\/)?$/i.test(url.pathname);
     const isHostRoute = /^\/reviews\/host\/[^/]+(\/)?$/i.test(url.pathname);
     if (isSeasonRoute || isHostRoute) {
+      if (isHostRoute) {
+        const rawHost = url.pathname.slice('/reviews/host/'.length).replace(/\/$/, '');
+        try {
+          const decodedHost = decodeURIComponent(rawHost).trim();
+          if (!decodedHost || decodedHost.includes('/')) {
+            return fetchSpaShell(request, env, 404, 'noindex');
+          }
+        } catch {
+          return fetchSpaShell(request, env, 404, 'noindex');
+        }
+      }
       if (url.pathname.endsWith('/')) {
         const stripped = url.pathname.slice(0, -1);
         return makeRedirect(`${SITE_ORIGIN}${stripped}${url.search}`, 301);
