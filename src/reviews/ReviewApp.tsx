@@ -2007,22 +2007,34 @@ function EmptyState({
   );
 }
 
-function parsePath(): Route {
+export function parsePath(): Route {
   if (typeof window === 'undefined') return { page: 'catalog' };
-  const path = window.location.pathname;
-  if (path.startsWith('/reviews')) {
+  const rawPath = window.location.pathname;
+  const path = rawPath.endsWith('/') && rawPath.length > 1 ? rawPath.slice(0, -1) : rawPath;
+  if (path === '/reviews') {
+    return { page: 'catalog' };
+  }
+  if (path.startsWith('/reviews/')) {
     const subpath = path.slice('/reviews'.length);
-    if (subpath.startsWith('/season/')) {
+    if (/^\/season\/\d+$/.test(subpath)) {
       const seasonNum = Number(subpath.split('/')[2]);
-      if (!isNaN(seasonNum)) return { page: 'season', season: seasonNum };
+      if (!Number.isNaN(seasonNum)) return { page: 'season', season: seasonNum };
     }
-    if (subpath.startsWith('/host/')) {
-      const hostId = decodeURIComponent(subpath.split('/')[2]);
-      if (hostId) return { page: 'host', id: hostId };
+    if (/^\/host\/[^/]+$/.test(subpath)) {
+      try {
+        const hostId = decodeURIComponent(subpath.split('/')[2]).trim();
+        if (hostId && !hostId.includes('/')) return { page: 'host', id: hostId };
+      } catch {
+        return { page: 'catalog' };
+      }
     }
-    if (subpath.startsWith('/')) {
-      const episodeId = decodeURIComponent(subpath.slice(1));
-      if (episodeId) return { page: 'episode', id: episodeId };
+    if (/^\/[^/]+$/.test(subpath) && subpath !== '/season' && subpath !== '/host') {
+      try {
+        const episodeId = decodeURIComponent(subpath.slice(1)).trim();
+        if (episodeId && !episodeId.includes('/')) return { page: 'episode', id: episodeId };
+      } catch {
+        return { page: 'catalog' };
+      }
     }
   }
   return { page: 'catalog' };
