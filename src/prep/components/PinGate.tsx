@@ -35,7 +35,13 @@ export function PinGate({
     try {
       const result = await verifyHostPin(trimmed);
       if (result.ok) {
-        onUnlock(trimmed);
+        if (!result.sessionToken) {
+          setErrorMsg(
+            'Host session tokens are not enabled yet in Supabase. Run the latest src/scripts/create_fgg_prep.sql migration.'
+          );
+          return;
+        }
+        onUnlock(result.sessionToken);
       } else if (result.reason === 'not_configured') {
         setErrorMsg(
           'Host passphrase is not configured yet in Supabase (prep_settings). See create_fgg_prep.sql.'
@@ -90,7 +96,7 @@ export function PinGate({
               Shared Host Passphrase / PIN
             </label>
             <span id={hintId} className="prep-hint">
-              Saved locally in your browser once unlocked.
+              Session token saved locally in your browser (expires after 7 days).
             </span>
             <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'stretch' }}>
               <input

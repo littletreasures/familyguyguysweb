@@ -66,6 +66,28 @@ CREATE POLICY "Service role full access on prep_pin_state"
   WITH CHECK (true);
 
 -- ============================================================================
+-- 1B. PREP SESSIONS (Hashed expiring host session tokens; service_role / DEFINER only)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.prep_sessions (
+  token_hash text PRIMARY KEY,
+  expires_at timestamptz NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS prep_sessions_expires_at_idx
+  ON public.prep_sessions (expires_at);
+
+ALTER TABLE public.prep_sessions ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Service role full access on prep_sessions" ON public.prep_sessions;
+CREATE POLICY "Service role full access on prep_sessions"
+  ON public.prep_sessions
+  FOR ALL
+  TO service_role
+  USING (true)
+  WITH CHECK (true);
+
+-- ============================================================================
 -- 2. PREP EPISODES (No direct anon/authenticated access; read via RPCs)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.prep_episodes (
@@ -155,19 +177,22 @@ CREATE POLICY "Service role full access on prep_clips"
 -- 4. SECURITY DEFINER RPC FUNCTIONS
 -- ============================================================================
 
--- Internal-only helper (NOT granted to anon/authenticated): verifies bcrypt PIN
--- and enforces active lockout state without mutating failed_attempts.
-CREATE OR REPLACE FUNCTION public.prep_check_pin_readonly(p_pin text)
+-- Remove legacy PIN-check helper that bypassed lockout state.
+DROP FUNCTION IF EXISTS public.prep_check_pin_readonly(text);
+
+-- Internal-only helper (NOT granted to anon/authenticated): validates a hashed
+-- expiring host session token and ensures the PIN lockout is not active.
+CREATE OR REPLACE FUNCTION public.prep_check_session(p_token text)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 DECLARE
-  v_expected_hash text;
   v_locked_until timestamptz;
+  v_hash text;
 BEGIN
-  IF p_pin IS NULL OR length(trim(p_pin)) = 0 THEN
+  IF p_token IS NULL OR length(trim(p_token)) = 0 THEN
     RETURN false;
   END IF;
 
@@ -179,20 +204,19 @@ BEGIN
     RETURN false;
   END IF;
 
-  SELECT value INTO v_expected_hash
-  FROM public.prep_settings
-  WHERE key = 'host_pin_hash'
-  LIMIT 1;
+  v_hash := encode(extensions.digest(trim(p_token), 'sha256'), 'hex');
 
-  IF v_expected_hash IS NULL OR length(v_expected_hash) = 0 THEN
-    RETURN false;
-  END IF;
-
-  RETURN extensions.crypt(trim(p_pin), v_expected_hash) = v_expected_hash;
+  RETURN EXISTS (
+    SELECT 1
+    FROM public.prep_sessions
+    WHERE token_hash = v_hash
+      AND expires_at > now()
+  );
 END;
 $$;
 
 -- Public PIN verifier with 5-attempt / 15-minute brute-force lockout.
+-- Issues a 7-day DB-backed session token on success (raw PIN is never persisted client-side).
 -- Never raises on wrong PIN so prep_pin_state updates always commit.
 CREATE OR REPLACE FUNCTION public.prep_verify_pin(p_pin text)
 RETURNS jsonb
@@ -205,6 +229,8 @@ DECLARE
   v_state public.prep_pin_state;
   v_next_attempts integer;
   v_next_lock timestamptz;
+  v_token text;
+  v_expires_at timestamptz;
 BEGIN
   SELECT value INTO v_expected_hash
   FROM public.prep_settings
@@ -242,7 +268,20 @@ BEGIN
         updated_at = now()
     WHERE id = 1;
 
-    RETURN jsonb_build_object('ok', true);
+    DELETE FROM public.prep_sessions
+    WHERE expires_at <= now();
+
+    v_token := encode(extensions.gen_random_bytes(32), 'hex');
+    v_expires_at := now() + interval '7 days';
+
+    INSERT INTO public.prep_sessions (token_hash, expires_at)
+    VALUES (encode(extensions.digest(v_token, 'sha256'), 'hex'), v_expires_at);
+
+    RETURN jsonb_build_object(
+      'ok', true,
+      'session_token', v_token,
+      'expires_at', v_expires_at
+    );
   END IF;
 
   v_next_attempts := CASE
@@ -271,16 +310,49 @@ BEGIN
 END;
 $$;
 
--- List all prep episodes (PIN-gated for Host Hub; prevents bulk transcript scraping)
-CREATE OR REPLACE FUNCTION public.prep_list_episodes(p_pin text)
+-- Validate an existing host session token
+CREATE OR REPLACE FUNCTION public.prep_validate_session(p_token text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+BEGIN
+  RETURN public.prep_check_session(p_token);
+END;
+$$;
+
+-- Revoke an existing host session token (logout / lock)
+CREATE OR REPLACE FUNCTION public.prep_revoke_session(p_token text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, extensions
+AS $$
+DECLARE
+  v_hash text;
+BEGIN
+  IF p_token IS NULL OR length(trim(p_token)) = 0 THEN
+    RETURN false;
+  END IF;
+
+  v_hash := encode(extensions.digest(trim(p_token), 'sha256'), 'hex');
+  DELETE FROM public.prep_sessions WHERE token_hash = v_hash;
+  RETURN FOUND;
+END;
+$$;
+
+-- List all prep episodes (session-gated for Host Hub; prevents bulk transcript scraping)
+DROP FUNCTION IF EXISTS public.prep_list_episodes(text);
+CREATE OR REPLACE FUNCTION public.prep_list_episodes(p_session_token text)
 RETURNS SETOF public.prep_episodes
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 BEGIN
-  IF NOT public.prep_check_pin_readonly(p_pin) THEN
-    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_session(p_session_token) THEN
+    RAISE EXCEPTION 'Invalid or expired host session' USING ERRCODE = '42501';
   END IF;
 
   RETURN QUERY
@@ -314,10 +386,11 @@ END;
 $$;
 
 -- List clips for an episode; masks hidden glossary_tag values in SQL unless
--- p_reveal_hidden = true AND a valid host PIN is provided.
+-- p_reveal_hidden = true AND a valid host session token is provided.
+DROP FUNCTION IF EXISTS public.prep_list_clips(uuid, text, boolean);
 CREATE OR REPLACE FUNCTION public.prep_list_clips(
   p_episode_id uuid,
-  p_pin text DEFAULT NULL,
+  p_session_token text DEFAULT NULL,
   p_reveal_hidden boolean DEFAULT false
 )
 RETURNS SETOF public.prep_clips
@@ -328,7 +401,7 @@ AS $$
 DECLARE
   v_can_reveal boolean;
 BEGIN
-  v_can_reveal := coalesce(p_reveal_hidden, false) AND public.prep_check_pin_readonly(p_pin);
+  v_can_reveal := coalesce(p_reveal_hidden, false) AND public.prep_check_session(p_session_token);
 
   RETURN QUERY
   SELECT
@@ -442,8 +515,9 @@ END;
 $$;
 
 -- Upsert episode (create or update)
+DROP FUNCTION IF EXISTS public.prep_upsert_episode(text, uuid, text, text, text, text, timestamptz, text, text, text, jsonb, text);
 CREATE OR REPLACE FUNCTION public.prep_upsert_episode(
-  p_pin text,
+  p_session_token text,
   p_id uuid DEFAULT NULL,
   p_code text DEFAULT '',
   p_title text DEFAULT '',
@@ -469,8 +543,8 @@ DECLARE
   v_clean_chat text;
   v_clean_status text;
 BEGIN
-  IF NOT public.prep_check_pin_readonly(p_pin) THEN
-    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_session(p_session_token) THEN
+    RAISE EXCEPTION 'Invalid or expired host session' USING ERRCODE = '42501';
   END IF;
 
   v_clean_code := upper(trim(coalesce(p_code, '')));
@@ -544,8 +618,9 @@ END;
 $$;
 
 -- Delete episode (cascades to prep_clips)
+DROP FUNCTION IF EXISTS public.prep_delete_episode(text, uuid);
 CREATE OR REPLACE FUNCTION public.prep_delete_episode(
-  p_pin text,
+  p_session_token text,
   p_id uuid
 )
 RETURNS boolean
@@ -554,8 +629,8 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 BEGIN
-  IF NOT public.prep_check_pin_readonly(p_pin) THEN
-    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_session(p_session_token) THEN
+    RAISE EXCEPTION 'Invalid or expired host session' USING ERRCODE = '42501';
   END IF;
 
   DELETE FROM public.prep_episodes WHERE id = p_id;
@@ -564,8 +639,9 @@ END;
 $$;
 
 -- Toggle clip active / backup status
+DROP FUNCTION IF EXISTS public.prep_set_clip_status(text, uuid, boolean, boolean);
 CREATE OR REPLACE FUNCTION public.prep_set_clip_status(
-  p_pin text,
+  p_session_token text,
   p_clip_id uuid,
   p_is_active boolean,
   p_is_backup boolean
@@ -578,8 +654,8 @@ AS $$
 DECLARE
   v_row public.prep_clips;
 BEGIN
-  IF NOT public.prep_check_pin_readonly(p_pin) THEN
-    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_session(p_session_token) THEN
+    RAISE EXCEPTION 'Invalid or expired host session' USING ERRCODE = '42501';
   END IF;
 
   UPDATE public.prep_clips
@@ -598,8 +674,9 @@ END;
 $$;
 
 -- Update full clip details
+DROP FUNCTION IF EXISTS public.prep_update_clip(text, uuid, integer, text, text, text, text, boolean, boolean, boolean);
 CREATE OR REPLACE FUNCTION public.prep_update_clip(
-  p_pin text,
+  p_session_token text,
   p_clip_id uuid,
   p_timestamp_sec integer,
   p_timestamp_display text,
@@ -618,8 +695,8 @@ AS $$
 DECLARE
   v_row public.prep_clips;
 BEGIN
-  IF NOT public.prep_check_pin_readonly(p_pin) THEN
-    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_session(p_session_token) THEN
+    RAISE EXCEPTION 'Invalid or expired host session' USING ERRCODE = '42501';
   END IF;
 
   UPDATE public.prep_clips
@@ -644,8 +721,9 @@ END;
 $$;
 
 -- Delete clip
+DROP FUNCTION IF EXISTS public.prep_delete_clip(text, uuid);
 CREATE OR REPLACE FUNCTION public.prep_delete_clip(
-  p_pin text,
+  p_session_token text,
   p_clip_id uuid
 )
 RETURNS boolean
@@ -654,8 +732,8 @@ SECURITY DEFINER
 SET search_path = public, extensions
 AS $$
 BEGIN
-  IF NOT public.prep_check_pin_readonly(p_pin) THEN
-    RAISE EXCEPTION 'Invalid or locked host PIN' USING ERRCODE = '42501';
+  IF NOT public.prep_check_session(p_session_token) THEN
+    RAISE EXCEPTION 'Invalid or expired host session' USING ERRCODE = '42501';
   END IF;
 
   DELETE FROM public.prep_clips WHERE id = p_clip_id;
@@ -663,10 +741,12 @@ BEGIN
 END;
 $$;
 
--- Revoke public execution on all functions; grant ONLY the 10 public RPCs to anon/authenticated
--- (prep_check_pin_readonly remains internal-only).
-REVOKE ALL ON FUNCTION public.prep_check_pin_readonly(text) FROM PUBLIC;
+-- Revoke public execution on all functions; grant ONLY the 12 public RPCs to anon/authenticated
+-- (prep_check_session remains internal-only).
+REVOKE ALL ON FUNCTION public.prep_check_session(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.prep_verify_pin(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.prep_validate_session(text) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.prep_revoke_session(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.prep_list_episodes(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.prep_get_episode(text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.prep_list_clips(uuid, text, boolean) FROM PUBLIC;
@@ -678,6 +758,8 @@ REVOKE ALL ON FUNCTION public.prep_update_clip(text, uuid, integer, text, text, 
 REVOKE ALL ON FUNCTION public.prep_delete_clip(text, uuid) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION public.prep_verify_pin(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.prep_validate_session(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.prep_revoke_session(text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.prep_list_episodes(text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.prep_get_episode(text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.prep_list_clips(uuid, text, boolean) TO anon, authenticated;

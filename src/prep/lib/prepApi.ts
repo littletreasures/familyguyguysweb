@@ -15,6 +15,8 @@ export interface PinVerifyResult {
   reason?: 'not_configured' | 'locked' | 'invalid';
   lockedUntil?: string | null;
   attemptsRemaining?: number | null;
+  sessionToken?: string | null;
+  expiresAt?: string | null;
 }
 
 export class PrepApiError extends Error {
@@ -58,7 +60,10 @@ function mapSupabaseError(err: { code?: string; message?: string } | null): Prep
   if (rawCode === '54000' || /clip limit reached/i.test(msg)) {
     return new PrepApiError('Clip limit reached for this episode.', 'CLIP_LIMIT');
   }
-  if (rawCode === '42501' || /invalid( or locked)? host pin/i.test(msg)) {
+  if (rawCode === '42501' || /invalid( or expired)? host session/i.test(msg)) {
+    return new PrepApiError('Host session expired or invalid. Please unlock again.', 'INVALID_PIN');
+  }
+  if (/invalid( or locked)? host pin/i.test(msg)) {
     return new PrepApiError('Invalid or locked Host passphrase/PIN.', 'INVALID_PIN');
   }
   if (rawCode === 'P0002' || /not found/i.test(msg)) {
@@ -114,10 +119,10 @@ function normalizeClip(row: Record<string, unknown>): PrepClip {
   };
 }
 
-export async function listPrepEpisodes(pin: string): Promise<PrepEpisode[]> {
+export async function listPrepEpisodes(sessionToken: string): Promise<PrepEpisode[]> {
   const client = getClient();
   const { data, error } = await client.rpc('prep_list_episodes', {
-    p_pin: pin.trim(),
+    p_session_token: sessionToken.trim(),
   });
 
   if (error) throw mapSupabaseError(error);
@@ -142,13 +147,14 @@ export async function getPrepEpisodeByCode(code: string): Promise<PrepEpisode | 
 
 export async function listPrepClips(
   episodeId: string,
-  options?: { pin?: string | null; revealHidden?: boolean }
+  options?: { sessionToken?: string | null; pin?: string | null; revealHidden?: boolean }
 ): Promise<PrepClip[]> {
   const client = getClient();
   const revealHidden = Boolean(options?.revealHidden);
+  const token = (options?.sessionToken ?? options?.pin)?.trim() || null;
   const { data, error } = await client.rpc('prep_list_clips', {
     p_episode_id: episodeId,
-    p_pin: revealHidden ? options?.pin?.trim() || null : null,
+    p_session_token: revealHidden ? token : null,
     p_reveal_hidden: revealHidden,
   });
 
@@ -197,19 +203,39 @@ export async function verifyHostPin(pin: string): Promise<PinVerifyResult> {
       reason,
       lockedUntil: typeof rec.locked_until === 'string' ? rec.locked_until : null,
       attemptsRemaining: typeof rec.attempts_remaining === 'number' ? rec.attempts_remaining : null,
+      sessionToken: typeof rec.session_token === 'string' ? rec.session_token : null,
+      expiresAt: typeof rec.expires_at === 'string' ? rec.expires_at : null,
     };
   }
 
   return { ok: false, reason: 'invalid' };
 }
 
+export async function validateHostSession(sessionToken: string): Promise<boolean> {
+  const client = getClient();
+  const trimmed = sessionToken.trim();
+  if (!trimmed) return false;
+  const { data, error } = await client.rpc('prep_validate_session', { p_token: trimmed });
+  if (error) throw mapSupabaseError(error);
+  return Boolean(data);
+}
+
+export async function revokeHostSession(sessionToken: string): Promise<boolean> {
+  const client = getClient();
+  const trimmed = sessionToken.trim();
+  if (!trimmed) return false;
+  const { data, error } = await client.rpc('prep_revoke_session', { p_token: trimmed });
+  if (error) throw mapSupabaseError(error);
+  return Boolean(data);
+}
+
 export async function upsertPrepEpisode(
-  pin: string,
+  sessionToken: string,
   input: PrepEpisodeInput
 ): Promise<PrepEpisode> {
   const client = getClient();
   const { data, error } = await client.rpc('prep_upsert_episode', {
-    p_pin: pin.trim(),
+    p_session_token: sessionToken.trim(),
     p_id: input.id || null,
     p_code: input.code.trim().toUpperCase(),
     p_title: input.title.trim(),
@@ -227,10 +253,10 @@ export async function upsertPrepEpisode(
   return normalizeEpisode(data as Record<string, unknown>);
 }
 
-export async function deletePrepEpisode(pin: string, id: string): Promise<boolean> {
+export async function deletePrepEpisode(sessionToken: string, id: string): Promise<boolean> {
   const client = getClient();
   const { data, error } = await client.rpc('prep_delete_episode', {
-    p_pin: pin.trim(),
+    p_session_token: sessionToken.trim(),
     p_id: id,
   });
 
@@ -239,14 +265,14 @@ export async function deletePrepEpisode(pin: string, id: string): Promise<boolea
 }
 
 export async function setPrepClipStatus(
-  pin: string,
+  sessionToken: string,
   clipId: string,
   isActive: boolean,
   isBackup: boolean
 ): Promise<PrepClip> {
   const client = getClient();
   const { data, error } = await client.rpc('prep_set_clip_status', {
-    p_pin: pin.trim(),
+    p_session_token: sessionToken.trim(),
     p_clip_id: clipId,
     p_is_active: isActive,
     p_is_backup: isBackup,
@@ -257,7 +283,7 @@ export async function setPrepClipStatus(
 }
 
 export async function updatePrepClip(
-  pin: string,
+  sessionToken: string,
   clipId: string,
   patch: {
     timestamp_sec: number;
@@ -272,7 +298,7 @@ export async function updatePrepClip(
 ): Promise<PrepClip> {
   const client = getClient();
   const { data, error } = await client.rpc('prep_update_clip', {
-    p_pin: pin.trim(),
+    p_session_token: sessionToken.trim(),
     p_clip_id: clipId,
     p_timestamp_sec: patch.timestamp_sec,
     p_timestamp_display: patch.timestamp_display,
@@ -288,10 +314,10 @@ export async function updatePrepClip(
   return normalizeClip(data as Record<string, unknown>);
 }
 
-export async function deletePrepClip(pin: string, clipId: string): Promise<boolean> {
+export async function deletePrepClip(sessionToken: string, clipId: string): Promise<boolean> {
   const client = getClient();
   const { data, error } = await client.rpc('prep_delete_clip', {
-    p_pin: pin.trim(),
+    p_session_token: sessionToken.trim(),
     p_clip_id: clipId,
   });
 

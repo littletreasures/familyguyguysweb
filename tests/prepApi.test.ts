@@ -16,6 +16,8 @@ import {
   getPrepEpisodeByCode,
   listPrepClips,
   listPrepEpisodes,
+  revokeHostSession,
+  validateHostSession,
   verifyHostPin,
 } from '../src/prep/lib/prepApi';
 
@@ -25,12 +27,17 @@ describe('prepApi RPC Client & Error Mapping', () => {
   });
 
   it('verifyHostPin parses ok, invalid, locked, and not_configured responses', async () => {
-    mockRpc.mockResolvedValueOnce({ data: { ok: true }, error: null });
+    mockRpc.mockResolvedValueOnce({
+      data: { ok: true, session_token: 'tok-abc', expires_at: '2027-01-03T19:00:00Z' },
+      error: null,
+    });
     expect(await verifyHostPin('secret-phrase')).toEqual({
       ok: true,
       reason: undefined,
       lockedUntil: null,
       attemptsRemaining: null,
+      sessionToken: 'tok-abc',
+      expiresAt: '2027-01-03T19:00:00Z',
     });
     expect(mockRpc).toHaveBeenCalledWith('prep_verify_pin', { p_pin: 'secret-phrase' });
 
@@ -43,6 +50,8 @@ describe('prepApi RPC Client & Error Mapping', () => {
       reason: 'invalid',
       attemptsRemaining: 3,
       lockedUntil: null,
+      sessionToken: null,
+      expiresAt: null,
     });
 
     mockRpc.mockResolvedValueOnce({
@@ -59,6 +68,8 @@ describe('prepApi RPC Client & Error Mapping', () => {
       reason: 'locked',
       attemptsRemaining: 0,
       lockedUntil: '2026-12-06T19:00:00Z',
+      sessionToken: null,
+      expiresAt: null,
     });
 
     mockRpc.mockResolvedValueOnce({
@@ -70,7 +81,19 @@ describe('prepApi RPC Client & Error Mapping', () => {
       reason: 'not_configured',
       attemptsRemaining: null,
       lockedUntil: null,
+      sessionToken: null,
+      expiresAt: null,
     });
+  });
+
+  it('validateHostSession and revokeHostSession call session RPCs', async () => {
+    mockRpc.mockResolvedValueOnce({ data: true, error: null });
+    expect(await validateHostSession('tok-abc')).toBe(true);
+    expect(mockRpc).toHaveBeenCalledWith('prep_validate_session', { p_token: 'tok-abc' });
+
+    mockRpc.mockResolvedValueOnce({ data: true, error: null });
+    expect(await revokeHostSession('tok-abc')).toBe(true);
+    expect(mockRpc).toHaveBeenCalledWith('prep_revoke_session', { p_token: 'tok-abc' });
   });
 
   it('listPrepEpisodes and getPrepEpisodeByCode invoke RPCs without direct table selects', async () => {
@@ -78,8 +101,8 @@ describe('prepApi RPC Client & Error Mapping', () => {
       data: [{ id: 'ep-1', code: 'S02E15', title: 'Dammit Janet!', plot_acts_json: [] }],
       error: null,
     });
-    const list = await listPrepEpisodes('my-pass');
-    expect(mockRpc).toHaveBeenCalledWith('prep_list_episodes', { p_pin: 'my-pass' });
+    const list = await listPrepEpisodes('tok-abc');
+    expect(mockRpc).toHaveBeenCalledWith('prep_list_episodes', { p_session_token: 'tok-abc' });
     expect(list).toHaveLength(1);
     expect(list[0].code).toBe('S02E15');
 
@@ -92,20 +115,20 @@ describe('prepApi RPC Client & Error Mapping', () => {
     expect(single?.id).toBe('ep-1');
   });
 
-  it('listPrepClips omits p_pin unless revealHidden is true', async () => {
+  it('listPrepClips omits p_session_token unless revealHidden is true', async () => {
     mockRpc.mockResolvedValueOnce({ data: [], error: null });
-    await listPrepClips('ep-1', { pin: 'my-pass', revealHidden: false });
+    await listPrepClips('ep-1', { sessionToken: 'tok-abc', revealHidden: false });
     expect(mockRpc).toHaveBeenCalledWith('prep_list_clips', {
       p_episode_id: 'ep-1',
-      p_pin: null,
+      p_session_token: null,
       p_reveal_hidden: false,
     });
 
     mockRpc.mockResolvedValueOnce({ data: [], error: null });
-    await listPrepClips('ep-1', { pin: 'my-pass', revealHidden: true });
+    await listPrepClips('ep-1', { sessionToken: 'tok-abc', revealHidden: true });
     expect(mockRpc).toHaveBeenCalledWith('prep_list_clips', {
       p_episode_id: 'ep-1',
-      p_pin: 'my-pass',
+      p_session_token: 'tok-abc',
       p_reveal_hidden: true,
     });
   });
@@ -166,14 +189,17 @@ describe('create_fgg_prep.sql Security Hardening Assertions', () => {
     expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.prep_pin_state');
   });
 
-  it('revokes open anon table access and locks internal PIN helper', () => {
+  it('revokes open anon table access, drops legacy PIN helper, and locks internal session helper', () => {
     expect(sql).not.toContain('FOR SELECT\n  TO anon');
     expect(sql).not.toContain('FOR INSERT\n  TO anon');
     expect(sql).toContain('DROP POLICY IF EXISTS "Prep episodes are readable by everyone"');
     expect(sql).toContain('DROP POLICY IF EXISTS "Prep clips are readable by everyone"');
     expect(sql).toContain('DROP POLICY IF EXISTS "Anyone can submit prep clips"');
-    expect(sql).toContain('REVOKE ALL ON FUNCTION public.prep_check_pin_readonly(text) FROM PUBLIC;');
-    expect(sql).not.toContain('GRANT EXECUTE ON FUNCTION public.prep_check_pin_readonly');
+    expect(sql).toContain('CREATE TABLE IF NOT EXISTS public.prep_sessions');
+    expect(sql).toContain('DROP FUNCTION IF EXISTS public.prep_check_pin_readonly(text);');
+    expect(sql).not.toContain('CREATE OR REPLACE FUNCTION public.prep_check_pin_readonly');
+    expect(sql).toContain('REVOKE ALL ON FUNCTION public.prep_check_session(text) FROM PUBLIC;');
+    expect(sql).not.toContain('GRANT EXECUTE ON FUNCTION public.prep_check_session');
   });
 
   it('enforces CHECK constraints on prep_clips and status/limit guards in prep_create_clip', () => {

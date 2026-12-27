@@ -9,11 +9,13 @@ import {
   getPrepEpisodeByCode,
   listPrepClips,
   listPrepEpisodes,
-  verifyHostPin,
+  revokeHostSession,
+  validateHostSession,
 } from './lib/prepApi';
 import type { PrepClip, PrepEpisode, PrepRouteParams } from './lib/types';
 
-const HOST_PIN_STORAGE_KEY = 'fgg-prep:host-pin';
+const HOST_SESSION_STORAGE_KEY = 'fgg-prep:host-session';
+const LEGACY_HOST_PIN_STORAGE_KEY = 'fgg-prep:host-pin';
 
 export function parsePrepRouteFromLocation(): PrepRouteParams {
   if (typeof window === 'undefined') {
@@ -55,7 +57,8 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
 
   const [hostPin, setHostPin] = useState<string | null>(() => {
     try {
-      return localStorage.getItem(HOST_PIN_STORAGE_KEY);
+      localStorage.removeItem(LEGACY_HOST_PIN_STORAGE_KEY);
+      return localStorage.getItem(HOST_SESSION_STORAGE_KEY);
     } catch {
       return null;
     }
@@ -94,16 +97,16 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
     }
 
     setPinChecking(true);
-    verifyHostPin(hostPin)
-      .then((result) => {
+    validateHostSession(hostPin)
+      .then((valid) => {
         if (!active) return;
-        if (result.ok) {
+        if (valid) {
           setPinVerified(true);
         } else {
           setHostPin(null);
           setPinVerified(false);
           try {
-            localStorage.removeItem(HOST_PIN_STORAGE_KEY);
+            localStorage.removeItem(HOST_SESSION_STORAGE_KEY);
           } catch {
             // ignore
           }
@@ -161,22 +164,27 @@ export function PrepApp({ initialRoute }: PrepAppProps) {
     loadData();
   }, [loadData]);
 
-  function handleUnlockPin(pin: string) {
-    setHostPin(pin);
+  function handleUnlockPin(sessionToken: string) {
+    setHostPin(sessionToken);
     setPinVerified(true);
     try {
-      localStorage.setItem(HOST_PIN_STORAGE_KEY, pin);
+      localStorage.removeItem(LEGACY_HOST_PIN_STORAGE_KEY);
+      localStorage.setItem(HOST_SESSION_STORAGE_KEY, sessionToken);
     } catch {
       // ignore
     }
   }
 
   function handleLockPin() {
+    if (hostPin) {
+      revokeHostSession(hostPin).catch(() => {});
+    }
     setHostPin(null);
     setPinVerified(false);
     setRevealBlindTags(false);
     try {
-      localStorage.removeItem(HOST_PIN_STORAGE_KEY);
+      localStorage.removeItem(HOST_SESSION_STORAGE_KEY);
+      localStorage.removeItem(LEGACY_HOST_PIN_STORAGE_KEY);
     } catch {
       // ignore
     }
