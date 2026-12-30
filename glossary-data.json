@@ -111,6 +111,10 @@
         {
           "season": 2,
           "episode": 15
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -197,6 +201,10 @@
         {
           "season": 2,
           "episode": 15
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -224,6 +232,10 @@
         {
           "season": 2,
           "episode": 14
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -440,6 +452,10 @@
         {
           "season": 2,
           "episode": 15
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -466,6 +482,10 @@
         {
           "season": 2,
           "episode": 15
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -581,6 +601,10 @@
         {
           "season": 2,
           "episode": 15
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -609,6 +633,10 @@
           "season": 2,
           "episode": 2,
           "note": "formalized here"
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -774,6 +802,10 @@
         {
           "season": 2,
           "episode": 15
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -849,6 +881,10 @@
         {
           "season": 2,
           "episode": 15
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -885,6 +921,10 @@
         {
           "season": 2,
           "episode": 15
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ],
       "aka": "Gagger's Silver / Gagger's Goof Off"
@@ -1045,6 +1085,10 @@
           "season": 2,
           "episode": 10,
           "timestamp": "2:24:11"
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -1176,6 +1220,10 @@
           "season": 2,
           "episode": 12,
           "note": "expanded during recap"
+        },
+        {
+          "season": 2,
+          "episode": 16
         }
       ]
     },
@@ -1271,6 +1319,90 @@
           "episode": 15,
           "timestamp": "03:16",
           "note": "Episode-long running gag that also inspired Tyler's final rating unit."
+        }
+      ]
+    },
+    {
+      "id": "the-golden-spoon",
+      "term": "The Golden Spoon",
+      "aka": "Golden Clip",
+      "category": "Recurring Segments & Review Metrics",
+      "definition": "The show awards this when all three hosts separately pick the exact same clip from an episode to talk about, whether they loved or hated it.",
+      "origin": {
+        "season": 2,
+        "episode": 16,
+        "timestamp": "48:34",
+        "note": "Coined during the Act One clip breakdown when all three hosts picked the Taxi/Jackie Chan cutaway."
+      },
+      "references": [
+        {
+          "season": 2,
+          "episode": 16,
+          "timestamp": "48:34",
+          "note": "Coined during the Act One clip breakdown when all three hosts picked the Taxi/Jackie Chan cutaway."
+        }
+      ]
+    },
+    {
+      "id": "tantric-joke",
+      "term": "Tantric Joke",
+      "aka": "Tantric Joking",
+      "category": "Advanced Comedic Terminology",
+      "definition": "A comedy technique where a show sets up a joke early on and deliberately holds back the punchline or visual payoff until much later in the episode.",
+      "origin": {
+        "season": 2,
+        "episode": 16,
+        "timestamp": "01:22:10",
+        "note": "Canonized as a new comedy classification alongside Sheridan Loops when Meg's Death of a Salesman play finally pays off."
+      },
+      "references": [
+        {
+          "season": 2,
+          "episode": 16,
+          "timestamp": "01:22:10",
+          "note": "Canonized as a new comedy classification alongside Sheridan Loops when Meg's Death of a Salesman play finally pays off."
+        }
+      ]
+    },
+    {
+      "id": "josh-gad-hackett",
+      "term": "Josh Gad Hackett",
+      "aka": "JGH",
+      "category": "Host Aliases & Meta-Lore",
+      "definition": "Jason's fictional, deeply resented son, who isn't allowed in the house. Jason relentlessly bullies him and torments him with lazy, mean-spirited song parodies called \"son disses.\"",
+      "origin": {
+        "season": 2,
+        "episode": 16,
+        "timestamp": "21:56",
+        "note": "Emerges from a tangent about hating actor Josh Gad and recurs throughout the entire episode, including the final ratings."
+      },
+      "references": [
+        {
+          "season": 2,
+          "episode": 16,
+          "timestamp": "21:56",
+          "note": "Emerges from a tangent about hating actor Josh Gad and recurs throughout the entire episode, including the final ratings."
+        }
+      ]
+    },
+    {
+      "id": "a-blitt-joint",
+      "term": "A Blitt Joint",
+      "aka": "Writ by Blitt",
+      "category": "Host Personas, Inside Jokes & Production Slang",
+      "definition": "The hosts use this shorthand for any Family Guy episode written by Ricky Blitt. To them, a Blitt episode means gaggy comedy and a high chance of racial humor or slurs.",
+      "origin": {
+        "season": 2,
+        "episode": 16,
+        "timestamp": "28:15",
+        "note": "Coined during the episode credits intro and referenced again during the final ratings."
+      },
+      "references": [
+        {
+          "season": 2,
+          "episode": 16,
+          "timestamp": "28:15",
+          "note": "Coined during the episode credits intro and referenced again during the final ratings."
         }
       ]
     }
